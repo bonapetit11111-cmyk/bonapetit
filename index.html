@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#180d0b" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Bon Appétit" />
 <title>Fresas con Crema - Ventas y Caja</title>
 <meta name="claude:search" content="App de punto de venta para un puesto de fresas con crema: se arma el pedido tocando la tarjeta de cada vaso, se elige efectivo, transferencia o pago combinado y se calcula el cambio. Incluye una caja diaria con capital inicial, gastos por categoría, movimientos e historial por día. Interfaz rosa y crema tipo app móvil, con modo oscuro; parecida a una caja registradora o POS sencillo." />
 <style>
@@ -2139,6 +2145,13 @@
   }
   renderAll();
 })();
+
+// Instalación como app (GitHub Pages): registra el service worker si el navegador lo permite.
+try{
+  if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){
+    window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+  }
+}catch(e){}
 </script>
 </body>
 </html>
