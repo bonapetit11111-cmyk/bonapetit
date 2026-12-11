@@ -759,7 +759,13 @@
   body.posmode{overflow:hidden;overscroll-behavior:none}
   body.posmode .wrap{padding-bottom:0}
   body.posmode.dock-on{padding-bottom:0}
-  body.posmode .toolbar,body.posmode .toolbar + .sub{display:none}
+  body.posmode .toolbar,body.posmode .toolbar + .sub,body.posmode .gscard{display:none}
+  .gscard{margin-top:1.6rem}
+  .gscard .gsh{display:flex;align-items:center;gap:.55rem;font-weight:800;font-size:1.02rem}
+  .gscard .gsh svg{width:1.3rem;height:1.3rem;flex:none}
+  .gscard .sub{margin:.35rem 0 .8rem}
+  .gscard .actions{display:flex;gap:.5rem;flex-wrap:wrap}
+  .gscard .actions .btn{flex:1}
   body.posmode .menu{height:var(--menuH,70vh);align-items:stretch}
   body.posmode .mcol{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;
     padding:0 .15rem 1rem;border-radius:14px}
@@ -1001,6 +1007,7 @@
     </div>
   </section>
 
+  <div class="card gscard" id="gsCard"></div>
   <div class="toolbar">
     <button class="btn ghost" id="exportBtn">Exportar respaldo</button>
     <button class="btn ghost" id="importBtn">Importar respaldo</button>
@@ -1222,6 +1229,15 @@
   var SY = { db:null, dl:null, status:"local", live:false, rem:{}, last:{}, peek:{}, dirty:{}, cfgDirty:false, cfgSeen:false,
              full:false, busy:false, t:0, retry:0, changed:false };
   try{ var syncSaved=JSON.parse(localStorage.getItem(SYNC_KEY)||"{}"); SY.dirty=syncSaved.dirty||{}; SY.cfgDirty=!!syncSaved.cfg; SY.full=!!syncSaved.full; }catch(e){}
+  // Respaldo en la cuenta de Claude: apagado por ahora (ver "Respaldo automático en tu cuenta").
+  var CLOUD_SYNC=false;
+  // Google Sheets: la hoja propia del negocio. GS.out = lo que falta mandar a la hoja ("s:id", "m:id", "cap:día", "co:día", "cfg", "day:día").
+  var GS_CFG_KEY="fresasConCremaHTML.gs", GS_KEY="fresasConCremaHTML.gsSync";
+  var GS={ on:false, url:"", k:"", epoca:null, since:0, out:{}, full:false, known:null, busy:false, t:0, retry:0, last:0, blocked:false, status:"" };
+  try{ var gsC=JSON.parse(localStorage.getItem(GS_CFG_KEY)||"null"); if(gsC && gsC.url && gsC.k){ GS.on=true; GS.url=gsC.url; GS.k=gsC.k; } }catch(e){}
+  try{ var gsS=JSON.parse(localStorage.getItem(GS_KEY)||"null"); if(gsS && GS.on){ GS.epoca=gsS.epoca||null; GS.since=Number(gsS.since)||0; GS.out=gsS.out||{}; GS.full=!!gsS.full; GS.last=Number(gsS.last)||0; } }catch(e){}
+  function gsMark(key){ if(GS && GS.on) GS.out[key]=1; }
+  function gsPersist(){ if(!GS || !GS.on) return; try{ localStorage.setItem(GS_KEY, JSON.stringify({epoca:GS.epoca, since:GS.since, out:GS.out, full:GS.full, last:GS.last})); }catch(e){} }
   var SEEN = {};
   function canon(v){
     if(v===null || v===undefined || typeof v!=="object") return JSON.stringify(v===undefined ? null : v);
@@ -1242,11 +1258,11 @@
   // Pone la hora a lo que cambió en este teléfono desde el último guardado.
   function stampDay(D, now){
     var any=false;
-    function chk(key, o){ var c=canon(o); if(SEEN[key]!==c){ o._u=now; SEEN[key]=c; any=true; } }
+    function chk(key, o){ var c=canon(o); if(SEEN[key]!==c){ o._u=now; SEEN[key]=c; any=true; gsMark(key); } }
     data.sales.forEach(function(x){ if(x.date===D) chk("s:"+x.id, x); });
     data.movements.forEach(function(x){ if(x.date===D) chk("m:"+x.id, x); });
     var cv=Number(data.capitals[D]||0);
-    if((SEEN["cap:"+D]||0)!==cv){ data.capU[D]=now; SEEN["cap:"+D]=cv; any=true; }
+    if((SEEN["cap:"+D]||0)!==cv){ data.capU[D]=now; SEEN["cap:"+D]=cv; any=true; gsMark("cap:"+D); }
     if(data.cortes[D]) chk("co:"+D, data.cortes[D]);
     return any;
   }
@@ -1273,12 +1289,13 @@
     if(LOCAL.loading){ toast("Un momento: cargando tus datos…"); return; }
     checkCorteStale();
     markLocal(state.day); markLocal(todayStr());
-    [state.day, todayStr()].forEach(function(D, i, a){ if(i && D===a[0]) return; if(stampDay(D, now)) markDirty(D); });
+    [state.day, todayStr()].forEach(function(D, i, a){ if(i && D===a[0]) return; if(stampDay(D, now) && CLOUD_SYNC) markDirty(D); });
     var cc=canon(cfgOf());
-    if(SEEN.cfg!==cc){ data.cfgU=now; SEEN.cfg=cc; SY.cfgDirty=true; }
+    if(SEEN.cfg!==cc){ data.cfgU=now; SEEN.cfg=cc; SY.cfgDirty=true; gsMark("cfg"); }
     saveLocal();
     if(SY.db && SY.status==="ok" && (SY.cfgDirty || Object.keys(SY.dirty).length)) setSync("saving");
     syncKick();
+    gsKick();
   }
 
   var state = { day: todayStr(), tab:"vender", vsub:"pedido", csub:"resumen",
@@ -3316,10 +3333,9 @@
   // Cada día es un documento "days/AAAA-MM-DD" con sus ventas y movimientos por id, su capital y su corte;
   // la configuración va en "config/main". Cada cosa lleva la hora en que se cambió (_u): al juntar
   // dos teléfonos gana lo más reciente, y como se escribe por partes, dos ventas a la vez no se pisan.
-  var CLOUD_SYNC=false;
   var SYNC_WINDOW=14;
   function clone(o){ return JSON.parse(JSON.stringify(o)); }
-  function persistSync(){ try{ localStorage.setItem(SYNC_KEY, JSON.stringify({dirty:SY.dirty, cfg:SY.cfgDirty, full:SY.full})); }catch(e){} }
+  function persistSync(){ try{ localStorage.setItem(SYNC_KEY, JSON.stringify({dirty:SY.dirty, cfg:SY.cfgDirty, full:SY.full})); }catch(e){} gsPersist(); }
   function allLocalDates(){
     var o={};
     data.sales.forEach(function(s){ o[s.date]=1; });
@@ -3337,21 +3353,30 @@
     local: CLOUD_SYNC ? ["Guardado solo en este teléfono", "Para respaldar en tu cuenta, abre la app desde claude.ai con tu sesión iniciada. Mientras, exporta un respaldo de vez en cuando."]
                       : ["Guardado en este teléfono", "Tus datos se quedan guardados en este teléfono aunque cierres la app. Exporta un respaldo de vez en cuando por si cambias de teléfono."],
     full:["Tu respaldo está lleno", "Ya no caben más datos en tu cuenta. Exporta un respaldo a un archivo."],
-    error:["No se pudo respaldar", "Se volverá a intentar solo. Mientras, exporta un respaldo a un archivo."]
+    error:["No se pudo respaldar", "Se volverá a intentar solo. Mientras, exporta un respaldo a un archivo."],
+    gsloading:["Conectando con tu hoja…", "Mientras, todo se guarda en este teléfono."],
+    gssaving:["Guardando en tu hoja…", "Tus ventas se guardan en este teléfono y en tu hoja de Google."],
+    gsok:["Sincronizado con tu hoja", "Tus ventas se guardan en este teléfono y en tu hoja de Google; tus otros teléfonos las ven en segundos."],
+    gsoffline:["Sin conexión · guardado en este teléfono", "En cuanto vuelva la señal se manda solo a tu hoja de Google."],
+    gserror:["No se pudo guardar en tu hoja", "Se volverá a intentar solo. Lo tuyo sigue guardado en este teléfono."],
+    gsclave:["La clave no coincide", "Este teléfono no puede guardar en tu hoja: vuelve a conectarlo con la clave correcta."]
   };
   function setSync(s){
+    if(GS && GS.on && s.indexOf("gs")!==0) return;
+    if(GS) GS.status = s.indexOf("gs")===0 ? s : "";
     SY.status=s;
-    var t=SYNC_TXT[s]||SYNC_TXT.local, cls = s==="ok" ? "ok" : (s==="saving"||s==="loading") ? "busy" : (s==="local" && !CLOUD_SYNC) ? "" : "warn";
+    var t=SYNC_TXT[s]||SYNC_TXT.local, cls = (s==="ok"||s==="gsok") ? "ok" : (s==="saving"||s==="loading"||s==="gssaving"||s==="gsloading") ? "busy" : (s==="local" && !CLOUD_SYNC) ? "" : "warn";
     var chip=$("syncChip"); if(chip){ chip.className="syncchip "+cls; chip.textContent=t[0]; }
     var ln=$("syncLine"); if(ln) ln.textContent=t[1];
+    gsRender();
   }
-  function markDirty(D){ if(D){ SY.dirty[D]=1; } }
+  function markDirty(D){ if(D){ SY.dirty[D]=1; gsMark("day:"+D); } }
   // Quita movimientos y deja constancia (para que otro teléfono también los quite y no "revivan").
   function dropMovements(pred){
     var now=Date.now();
     data.movements=data.movements.filter(function(m){
       if(!pred(m)) return true;
-      data.tomb[m.id]={d:m.date, u:now}; delete SEEN["m:"+m.id]; markDirty(m.date); markLocal(m.date);
+      data.tomb[m.id]={d:m.date, u:now}; delete SEEN["m:"+m.id]; if(CLOUD_SYNC) markDirty(m.date); gsMark("m:"+m.id); markLocal(m.date);
       return false;
     });
   }
@@ -3602,6 +3627,283 @@
     });
   }
 
+  /* ---------- Google Sheets: tus teléfonos y tu hoja ---------- */
+  // Cada teléfono guarda primero en sí mismo y luego manda lo que cambió a la hoja (por la "URL de la app web"
+  // del programa Codigo.gs). En la misma respuesta recibe lo que cambiaron los otros teléfonos desde la última vez.
+  // Cada cosa lleva su hora de cambio (_u): gana la más reciente; lo borrado se queda borrado.
+  var GS_BATCH=300, GS_POLL=10000;
+  var GS_URL_RE=/^https:\/\/script\.google\.com\/(a\/[^\/\s]+\/)?macros\/s\/[\w-]+\/exec\/?$/;
+  var PAY_TXT={efectivo:"Efectivo", transferencia:"Transferencia", combinado:"Combinado"};
+  function hhmm(t){ if(!t) return ""; var d=new Date(t); return isNaN(d) ? "" : String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+  // Lo que se ve en cada fila de la hoja (la app solo lee la columna oculta "datos").
+  function gsSaleView(s){
+    var ok=!s.voided, cash=0, tr=0, t=r2(Number(s.total)||0);
+    if(s.method==="combinado"){ cash=r2(Number(s.cashPart)||0); tr=r2(Number(s.transPart)||0); }
+    else if(s.method==="transferencia") tr=t; else cash=t;
+    return [s.date, hhmm(s.time), s.orderNo||"", saleDetail(s), ok?t:"", PAY_TXT[s.method]||s.method||"", ok?cash:"", ok?tr:"", s.voided?"Anulada":""];
+  }
+  function gsMovView(m, sales){
+    var k=mvKind(m), cart;
+    if(k==="venta"){ var sl=sales[m.saleId]; cart = sl ? (PAY_TXT[sl.method]||"") : ""; }
+    else cart = mvBank(m) ? "Banco" : "Efectivo";
+    return [m.date, hhmm(m.time), {venta:"Venta", gasto:"Gasto", entrada:"Entrada", retiro:"Retiro"}[k]||k, cart,
+            k==="gasto" ? SIDE_TXT[mvSide(m)] : "", m.concept||"", m.category||"", r2(Number(m.amount)||0), ""];
+  }
+  function gsCorteView(D, c){
+    var cnt=corteCounted(c), cf=null;
+    try{ cf=cutFor(D); }catch(e){}
+    return [c.done ? "Terminado" : "Pendiente", cnt==null ? "" : cnt, (cnt==null && !(c && typeof c.bank==="number")) || !cf ? "" : cf.diff];
+  }
+  // La hora de cambio que tiene ahora en este teléfono cada cosa ("del" si se borró).
+  function gsCur(key, sIdx, mIdx){
+    if(key==="cfg") return Number(data.cfgU)||0;
+    var i=key.indexOf(":"), t=key.slice(0,i), id=key.slice(i+1);
+    if(t==="s" || t==="m"){ var x=(t==="s"?sIdx:mIdx)[id]; if(x) return Number(x._u)||0; return data.tomb[id] ? "del" : null; }
+    if(t==="cap") return Number(data.capU[id])||0;
+    if(t==="co") return data.cortes[id] ? Number(data.cortes[id]._u)||0 : null;
+    return null;
+  }
+  function gsIdx(){ var s={}, m={}; data.sales.forEach(function(x){ s[x.id]=x; }); data.movements.forEach(function(x){ m[x.id]=x; }); return {s:s, m:m}; }
+  // Todo lo de un día (o de todos) a la lista de pendientes.
+  function gsQueueDay(D){
+    data.sales.forEach(function(x){ if(!D || x.date===D) GS.out["s:"+x.id]=1; });
+    data.movements.forEach(function(x){ if(!D || x.date===D) GS.out["m:"+x.id]=1; });
+    Object.keys(data.tomb).forEach(function(id){ var t=data.tomb[id]; if(!D || t.d===D) GS.out[(t.k||"m")+":"+id]=1; });
+    Object.keys(data.capitals).forEach(function(d){ if(!D || d===D) GS.out["cap:"+d]=1; });
+    Object.keys(data.cortes).forEach(function(d){ if(!D || d===D) GS.out["co:"+d]=1; });
+  }
+  function gsTake(max){
+    Object.keys(GS.out).forEach(function(k){ if(k.indexOf("day:")===0){ delete GS.out[k]; gsQueueDay(k.slice(4)); } });
+    var I=gsIdx(), p={s:[], m:[], cap:[], co:[]}, sent={}, n=0;
+    Object.keys(GS.out).some(function(key){
+      if(n>=max) return true;
+      var cur=gsCur(key, I.s, I.m);
+      if(cur===null){ delete GS.out[key]; return false; }
+      if(GS.known && GS.known[key]===cur){ delete GS.out[key]; return false; }
+      if(key==="cfg"){ p.cfg={u:cur, datos:clone(cfgOf())}; }
+      else {
+        var i=key.indexOf(":"), t=key.slice(0,i), id=key.slice(i+1);
+        if(t==="s" || t==="m"){
+          if(cur==="del"){ var tb=data.tomb[id]; p[t].push({id:id, d:tb.d, u:Number(tb.u)||0, del:true, vista:[tb.d,"","","","","","","","Borrada"]}); }
+          else { var x=(t==="s"?I.s:I.m)[id]; p[t].push({id:id, u:cur, datos:clone(x), vista: t==="s" ? gsSaleView(x) : gsMovView(x, I.s)}); }
+        } else if(t==="cap") p.cap.push({d:id, v:Number(data.capitals[id]||0), u:cur});
+        else if(t==="co") p.co.push({d:id, u:cur, datos:clone(data.cortes[id]), vista:gsCorteView(id, data.cortes[id])});
+        else { delete GS.out[key]; return false; }
+      }
+      sent[key]=cur; n++;
+      return false;
+    });
+    ["s","m","cap","co"].forEach(function(t){ if(!p[t].length) delete p[t]; });
+    return {push:p, sent:sent, n:n};
+  }
+  // Junta lo que llegó de la hoja con lo de este teléfono.
+  function gsApply(res){
+    var ch={}, cfgCh=false;
+    [["s","sales"],["m","movements"]].forEach(function(g){
+      var t=g[0], arr=data[g[1]], ix={};
+      arr.forEach(function(x,i){ ix[x.id]=i; });
+      (res[t]||[]).forEach(function(r){
+        if(!r || !r.id) return;
+        var key=t+":"+r.id, ru=Number(r.u)||0, i=ix[r.id];
+        if(GS.known) GS.known[key] = r.del ? "del" : ru;
+        if(r.del){
+          var D=r.datos && r.datos.date;
+          if(i!=null && arr[i]){ D=arr[i].date; arr[i]=null; ch[D]=1; }
+          if(D && !data.tomb[r.id]) data.tomb[r.id]= t==="s" ? {d:D, u:ru, k:"s"} : {d:D, u:ru};
+          delete SEEN[key]; delete GS.out[key];
+          return;
+        }
+        var x=r.datos;
+        if(!x || typeof x!=="object" || !/^\d{4}-\d{2}-\d{2}$/.test(x.date||"")) return;
+        if(data.tomb[r.id]){ GS.out[key]=1; return; } // aquí se borró y la hoja todavía no lo sabe
+        if(i==null){ var c=clone(x); c.id=r.id; c._u=ru; arr.push(c); ix[r.id]=arr.length-1; SEEN[key]=canon(c); ch[c.date]=1; delete GS.out[key]; return; }
+        var loc=arr[i]; if(!loc) return;
+        var lu=Number(loc._u)||0;
+        if(ru>lu || (ru===lu && canon(loc)!==canon(x))){ var c2=clone(x); c2.id=r.id; c2._u=ru; arr[i]=c2; SEEN[key]=canon(c2); ch[loc.date]=1; ch[c2.date]=1; delete GS.out[key]; }
+        else if(lu>ru) GS.out[key]=1;
+        else delete GS.out[key];
+      });
+    });
+    (res.cap||[]).forEach(function(c){
+      if(!c || !/^\d{4}-\d{2}-\d{2}$/.test(c.d||"")) return;
+      var D=c.d, key="cap:"+D, ru=Number(c.u)||0, lu=Number(data.capU[D])||0, lv=Number(data.capitals[D]||0), cv=Number(c.v)||0;
+      if(GS.known) GS.known[key]=ru;
+      if(ru>lu || (ru===lu && cv!==lv)){
+        if(cv>0) data.capitals[D]=cv; else delete data.capitals[D];
+        data.capU[D]=ru; SEEN[key]=cv; if(cv!==lv) ch[D]=1; delete GS.out[key];
+      } else if(lu>ru) GS.out[key]=1;
+      else delete GS.out[key];
+    });
+    (res.co||[]).forEach(function(c){
+      if(!c || !c.datos || !/^\d{4}-\d{2}-\d{2}$/.test(c.d||"")) return;
+      var D=c.d, key="co:"+D, ru=Number(c.u)||0, lc=data.cortes[D], lu = lc ? Number(lc._u)||0 : -1;
+      if(GS.known) GS.known[key]=ru;
+      if(!lc || ru>lu || (ru===lu && canon(lc)!==canon(c.datos))){
+        var nc=clone(c.datos); nc._u=ru; data.cortes[D]=nc; SEEN[key]=canon(nc); ch[D]=1; delete GS.out[key];
+      } else if(lu>ru) GS.out[key]=1;
+      else delete GS.out[key];
+    });
+    if(res.cfg && res.cfg.datos){
+      var r=res.cfg.datos, ru=Number(res.cfg.u)||0, lu=Number(data.cfgU)||0;
+      if(GS.known) GS.known.cfg=ru;
+      var mine=canon(cfgOf()), theirs=canon({categories:r.categories, settings:r.settings, products:r.products});
+      // Al conectar un teléfono, la configuración que ya está en la hoja manda.
+      if(GS.full || ru>lu || (ru===lu && mine!==theirs)){
+        if(Array.isArray(r.categories)) data.categories=clone(r.categories);
+        if(r.settings && typeof r.settings==="object") data.settings=clone(r.settings);
+        if(Array.isArray(r.products)) data.products=clone(r.products);
+        data.cfgU=ru; SEEN.cfg=canon(cfgOf()); delete GS.out.cfg;
+        if(mine!==SEEN.cfg) cfgCh=true;
+      } else if(lu>ru) GS.out.cfg=1;
+    }
+    var days=Object.keys(ch);
+    if(days.length || cfgCh){
+      data.sales=data.sales.filter(Boolean); data.movements=data.movements.filter(Boolean);
+      days.forEach(markLocal);
+      saveLocal();
+      renderSoft();
+    }
+    return days.length || cfgCh;
+  }
+  function gsKick(ms){
+    if(!GS.on || GS.blocked) return;
+    clearTimeout(GS.t); GS.t=setTimeout(gsSync, ms==null ? 800 : ms);
+  }
+  // Un viaje a la hoja: manda lo pendiente y trae lo nuevo. Sigue solo mientras quede algo.
+  function gsSync(cb){
+    if(!GS.on || GS.busy || LOCAL.loading){ if(cb) cb("ocupado"); return; }
+    clearTimeout(GS.t);
+    if(navigator.onLine===false){ setSync("gsoffline"); if(cb) cb("red"); return; }
+    GS.busy=true;
+    var b=gsTake(GS_BATCH);
+    if(b.n && GS.status!=="gsclave") setSync("gssaving");
+    var body={k:GS.k, v:1, epoca:GS.epoca, since:GS.epoca ? GS.since : 0, push:b.push};
+    var ctl = window.AbortController ? new AbortController() : null;
+    var to=setTimeout(function(){ if(ctl) ctl.abort(); }, 45000);
+    fetch(GS.url, {method:"POST", body:JSON.stringify(body), redirect:"follow", cache:"no-store", signal: ctl ? ctl.signal : undefined})
+      .then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.json(); })
+      .then(function(res){
+        clearTimeout(to); GS.busy=false;
+        if(!GS.on) return;
+        if(!res || !res.ok){ gsFail(res && res.error, cb); return; }
+        var I=gsIdx();
+        Object.keys(b.sent).forEach(function(key){ if(gsCur(key, I.s, I.m)===b.sent[key]) delete GS.out[key]; });
+        if(res.epoca!==GS.epoca){ GS.epoca=res.epoca; GS.full=true; GS.known={}; }
+        gsApply(res);
+        GS.since=Number(res.rev)||0;
+        if(GS.full && !res.more){
+          // Ya llegó todo lo de la hoja: ahora se sube lo de este teléfono que la hoja no tenga.
+          gsQueueDay(null);
+          if(!GS.known || GS.known.cfg===undefined) GS.out.cfg=1;
+          GS.full=false;
+        }
+        GS.last=Date.now(); GS.retry=0; GS.blocked=false;
+        gsPersist();
+        if(cb) cb(null);
+        if(res.more || Object.keys(GS.out).length) gsKick(60);
+        else { if(!GS.full) GS.known=null; setSync("gsok"); }
+      })
+      .catch(function(){
+        clearTimeout(to); GS.busy=false;
+        if(!GS.on) return;
+        gsPersist();
+        setSync("gsoffline");
+        if(cb){ cb("red"); return; }
+        GS.retry=Math.min(60000, (GS.retry||2000)*2); gsKick(GS.retry);
+      });
+  }
+  function gsFail(err, cb){
+    gsPersist();
+    if(err==="clave"){ GS.blocked=true; setSync("gsclave"); if(cb) cb("clave"); return; }
+    if(cb){ cb(err||"hoja"); return; }
+    if(err==="ocupado"){ gsKick(3000); return; }
+    setSync("gserror");
+    GS.retry=Math.min(120000, (GS.retry||5000)*2); gsKick(GS.retry);
+  }
+  // Al cerrar la app: manda lo pendiente aunque no espere la respuesta.
+  function gsBeacon(){
+    if(!GS.on || GS.blocked || !navigator.sendBeacon) return;
+    var b=gsTake(GS_BATCH); if(!b.n) return;
+    try{ navigator.sendBeacon(GS.url, new Blob([JSON.stringify({k:GS.k, v:1, epoca:GS.epoca, since:GS.since, push:b.push})], {type:"text/plain"})); }catch(e){}
+  }
+  var gsStarted=false;
+  function gsStart(){
+    if(!gsStarted){
+      gsStarted=true;
+      setInterval(function(){ if(GS.on && !GS.blocked && !document.hidden && !GS.busy) gsSync(); }, GS_POLL);
+      window.addEventListener("online", function(){ gsKick(0); });
+      document.addEventListener("visibilitychange", function(){ if(document.hidden){ gsPersist(); gsBeacon(); } else gsKick(0); });
+      window.addEventListener("pagehide", function(){ gsPersist(); gsBeacon(); });
+    }
+    if(GS.on){ setSync(GS.blocked ? "gsclave" : "gsloading"); gsKick(0); }
+  }
+  /* ---- Tarjeta "Google Sheets" en Caja ---- */
+  var GS_ICO="<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='3' width='16' height='18' rx='2'/><path d='M4 9h16M4 15h16M10 9v12'/></svg>";
+  function gsRender(){
+    var el=$("gsCard"); if(!el) return;
+    if(!GS.on){
+      el.innerHTML="<div class='gsh'>"+GS_ICO+"Google Sheets</div>"+
+        "<p class='sub'>Conecta tu hoja de Google para tener las mismas ventas en todos tus teléfonos.</p>"+
+        "<div class='actions'><button class='btn primary' id='gsConnect'>Conectar con Google Sheets</button></div>";
+      $("gsConnect").onclick=gsOpenConnect;
+      return;
+    }
+    var st=GS.status||"gsloading", t=SYNC_TXT[st]||SYNC_TXT.gsloading;
+    el.innerHTML="<div class='gsh'>"+GS_ICO+"Google Sheets</div>"+
+      "<p class='sub'>"+esc(t[0])+". "+(st==="gsclave" ? "Vuelve a conectar este teléfono con la clave correcta." : "Las ventas de este teléfono se juntan con las de tus otros teléfonos en tu hoja.")+"</p>"+
+      "<div class='actions'>"+(st==="gsclave" ? "<button class='btn primary' id='gsRe'>Conectar otra vez</button>" : "<button class='btn ghost' id='gsNow'>Sincronizar ahora</button>")+
+      "<button class='btn ghost' id='gsOff'>Desconectar</button></div>";
+    if($("gsNow")) $("gsNow").onclick=function(){ gsKick(0); toast("Sincronizando con tu hoja…"); };
+    if($("gsRe")) $("gsRe").onclick=gsOpenConnect;
+    $("gsOff").onclick=function(){
+      confirmSheet("¿Desconectar de Google Sheets?",
+        "Este teléfono deja de mandar y recibir cambios. Lo que ya tienes se queda aquí y en tu hoja.",
+        "Desconectar", function(){ gsDisconnect(); toast("Desconectado de Google Sheets."); });
+    };
+  }
+  function gsDisconnect(){
+    clearTimeout(GS.t);
+    GS.on=false; GS.blocked=false; GS.epoca=null; GS.since=0; GS.out={}; GS.full=false; GS.known=null; GS.status="";
+    try{ localStorage.removeItem(GS_CFG_KEY); localStorage.removeItem(GS_KEY); }catch(e){}
+    setSync("local");
+  }
+  function gsOpenConnect(){
+    openSheet("<h3>Conectar con Google Sheets</h3>"+
+      "<p class='sub'>Pega la URL de la app web de tu hoja (empieza con https://script.google.com y termina en /exec) y tu clave. Hazlo una vez en cada teléfono.</p>"+
+      "<label class='fl'>URL de la app web<input type='url' id='gsUrl' placeholder='https://script.google.com/macros/s/…/exec' autocomplete='off' autocapitalize='off' autocorrect='off' spellcheck='false' value='"+esc(GS.url||"")+"'></label>"+
+      "<label class='fl'>Clave<input type='text' id='gsKeyIn' placeholder='Tu palabra secreta' autocomplete='off' autocapitalize='off' autocorrect='off' spellcheck='false'></label>"+
+      "<p class='sub' id='gsMsg' role='status'></p>"+
+      "<div class='actions'><button class='btn primary' id='gsGo' style='flex:1'>Conectar</button>"+
+      "<button class='btn ghost' id='gsCancel' style='flex:1'>Cancelar</button></div>");
+    $("gsCancel").onclick=closeSheet;
+    $("gsGo").onclick=function(){
+      var url=$("gsUrl").value.trim(), k=$("gsKeyIn").value.trim(), msg=$("gsMsg"), btn=this;
+      if(!GS_URL_RE.test(url)){ msg.textContent="Esa URL no es la de la app web: debe empezar con https://script.google.com/macros/s/ y terminar en /exec."; return; }
+      if(!k){ msg.textContent="Escribe tu clave."; $("gsKeyIn").focus(); return; }
+      if(navigator.onLine===false){ msg.textContent="Necesitas internet para conectar."; return; }
+      btn.disabled=true; btn.textContent="Conectando…"; msg.textContent="";
+      var prev={on:GS.on, url:GS.url, k:GS.k};
+      clearTimeout(GS.t);
+      GS.on=true; GS.url=url.replace(/\/$/,""); GS.k=k; GS.blocked=false; GS.epoca=null; GS.since=0; GS.out={}; GS.full=false; GS.known=null; GS.retry=0;
+      setSync("gsloading");
+      gsSync(function(err){
+        if(!err){
+          try{ localStorage.setItem(GS_CFG_KEY, JSON.stringify({url:GS.url, k:GS.k})); }catch(e){}
+          gsPersist(); closeSheet(); gsStart();
+          toast("Conectado a tu hoja", "ok");
+          return;
+        }
+        GS.on=prev.on; GS.url=prev.url; GS.k=prev.k; GS.blocked=false;
+        if(!GS.on){ GS.epoca=null; GS.since=0; GS.out={}; GS.status=""; setSync("local"); }
+        btn.disabled=false; btn.textContent="Conectar";
+        msg.textContent = err==="clave" ? "La clave no coincide con la de tu hoja. Revísala (mayúsculas y minúsculas cuentan)."
+          : err==="red" ? "No se pudo llegar a tu hoja. Revisa la URL y tu internet."
+          : "Tu hoja contestó con un problema. Revisa que el programa esté bien pegado y publicado.";
+      });
+    };
+    setTimeout(function(){ var i=$("gsUrl"); if(i && !i.value) i.focus(); else if($("gsKeyIn")) $("gsKeyIn").focus(); },50);
+  }
+
   /* ---------- Render general ---------- */
   function renderAll(){
     requestAnimationFrame(fixBar);
@@ -3618,9 +3920,9 @@
       SY.full=false;
       toast("No se pudieron leer los datos de este teléfono; se traen de tu cuenta.");
     }).then(function(){
-      LOCAL.loading=false; buildSeen(); renderAll(); setSync("local"); syncInit();
+      LOCAL.loading=false; buildSeen(); renderAll(); setSync("local"); syncInit(); gsStart();
     });
-  } else { setSync("local"); syncInit(); }
+  } else { setSync("local"); syncInit(); gsStart(); }
 })();
 
 // Instalación como app (GitHub Pages): registra el service worker si el navegador lo permite.
