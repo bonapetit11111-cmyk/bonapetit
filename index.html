@@ -690,6 +690,18 @@
   /* Aderezos: más opciones, botones un poco más bajos para que quepan junto a la tarjeta */
   .nodelayer.sauces .npanel .node{min-height:2.9rem;font-size:.8rem;line-height:1.15;padding:.3rem .25rem}
   .nodelayer.sauces .ngrid{gap:.35rem}
+  /* Paquetes: una pestaña por alimento */
+  .nparts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;opacity:0;transition:opacity .15s .05s}
+  .nodelayer.spread .nparts{opacity:1}
+  .nparts button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.05rem;min-height:2.75rem;padding:.25rem .3rem;
+    border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit}
+  .nparts b{font-size:.78rem;line-height:1.1;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nparts small{font-size:.7rem;line-height:1.1;color:var(--muted);font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nparts small:empty{display:none}
+  .nparts button.on{border-color:var(--ac);background:var(--ac);color:#2a1a05}
+  .nparts button.on small{color:#2a1a05}
+  .nparts button.done{border-color:var(--ac)}
+  .nodelayer.sauces .npanel #nNone{white-space:normal;line-height:1.15}
   .nback{position:absolute;inset:0;background:rgba(10,4,3,.7);opacity:0;transition:opacity .14s}
   .nodelayer.spread .nback{opacity:1}
   .nlines{position:absolute;inset:0;pointer-events:none}
@@ -1587,15 +1599,15 @@
         {id:"dedos", name:"Dedos de queso", price:70, note:"Orden de 6 pzas", sauces:"alitas"},
         {id:"salchipulpos", name:"Salchipulpos", price:50, note:"Orden de 12 pzas", sauces:"alitas"}]},
       {title:"Paquetes", items:[
-        {id:"p1", name:"Paquete 1", price:130, note:"Alitas (8 pz) + Papas a la francesa", short:"Alitas 8 + Papas", pack:true, sauces:"paquete"},
-        {id:"p2", name:"Paquete 2", price:140, note:"Alitas (8 pz) + Salchipapas", short:"Alitas 8 + Salchipapas", pack:true, sauces:"paquete"},
-        {id:"p3", name:"Paquete 3", price:230, note:"Alitas (10 pz) + Salchipapas + Nuggets (8 pz)", short:"Alitas 10 + Salchipapas + Nuggets 8", pack:true, sauces:"paquete"},
-        {id:"p4", name:"Paquete 4", price:100, note:"Papas a la francesa + Dedos de queso (5 pz)", short:"Papas + Dedos de queso 5", pack:true, sauces:"paquete"},
-        {id:"p5", name:"Paquete 5", price:100, note:"Papas a la francesa + Boneless (5 pz)", short:"Papas + Boneless 5", pack:true, sauces:"paquete"},
-        {id:"p6", name:"Paquete 6", price:100, note:"Papas a la francesa + Nuggets (5 pz)", short:"Papas + Nuggets 5", pack:true, sauces:"paquete"},
-        {id:"p7", name:"Paquete 7", price:140, note:"Alitas (8 pz) + Dedos de queso (5 pz)", short:"Alitas 8 + Dedos de queso 5", pack:true, sauces:"paquete"},
-        {id:"p8", name:"Paquete 8", price:140, note:"Alitas (8 pz) + Boneless (5 pz)", short:"Alitas 8 + Boneless 5", pack:true, sauces:"paquete"},
-        {id:"p9", name:"Paquete 9", price:140, note:"Alitas (8 pz) + Nuggets (5 pz)", short:"Alitas 8 + Nuggets 5", pack:true, sauces:"paquete"}]}
+        {id:"p1", name:"Paquete 1", price:130, note:"Alitas (8 pz) + Papas a la francesa", short:"Alitas 8 + Papas", pack:true, sauces:"paquete", parts:[{label:"Alitas", sauces:"alitas"}, {label:"Papas", sauces:"papas"}]},
+        {id:"p2", name:"Paquete 2", price:140, note:"Alitas (8 pz) + Salchipapas", short:"Alitas 8 + Salchipapas", pack:true, sauces:"paquete", parts:[{label:"Alitas", sauces:"alitas"}, {label:"Salchipapas", sauces:"papas"}]},
+        {id:"p3", name:"Paquete 3", price:230, note:"Alitas (10 pz) + Salchipapas + Nuggets (8 pz)", short:"Alitas 10 + Salchipapas + Nuggets 8", pack:true, sauces:"paquete", parts:[{label:"Alitas", sauces:"alitas"}, {label:"Salchipapas", sauces:"papas"}, {label:"Nuggets", sauces:"alitas"}]},
+        {id:"p4", name:"Paquete 4", price:100, note:"Papas a la francesa + Dedos de queso (5 pz)", short:"Papas + Dedos de queso 5", pack:true, sauces:"paquete", parts:[{label:"Papas", sauces:"papas"}, {label:"Dedos de queso", sauces:"alitas"}]},
+        {id:"p5", name:"Paquete 5", price:100, note:"Papas a la francesa + Boneless (5 pz)", short:"Papas + Boneless 5", pack:true, sauces:"paquete", parts:[{label:"Papas", sauces:"papas"}, {label:"Boneless", sauces:"alitas"}]},
+        {id:"p6", name:"Paquete 6", price:100, note:"Papas a la francesa + Nuggets (5 pz)", short:"Papas + Nuggets 5", pack:true, sauces:"paquete", parts:[{label:"Papas", sauces:"papas"}, {label:"Nuggets", sauces:"alitas"}]},
+        {id:"p7", name:"Paquete 7", price:140, note:"Alitas (8 pz) + Dedos de queso (5 pz)", short:"Alitas 8 + Dedos de queso 5", pack:true, sauces:"paquete", parts:[{label:"Alitas", sauces:"alitas"}, {label:"Dedos de queso", sauces:"alitas"}]},
+        {id:"p8", name:"Paquete 8", price:140, note:"Alitas (8 pz) + Boneless (5 pz)", short:"Alitas 8 + Boneless 5", pack:true, sauces:"paquete", parts:[{label:"Alitas", sauces:"alitas"}, {label:"Boneless", sauces:"alitas"}]},
+        {id:"p9", name:"Paquete 9", price:140, note:"Alitas (8 pz) + Nuggets (5 pz)", short:"Alitas 8 + Nuggets 5", pack:true, sauces:"paquete", parts:[{label:"Alitas", sauces:"alitas"}, {label:"Nuggets", sauces:"alitas"}]}]}
     ]
   };
   state.fruit="fresa";
@@ -1603,6 +1615,7 @@
   var TOPPINGS=["Nuez","Almendra","Bombones","Granola","Coco rayado","Mazapán"];
   var EXTRA_TOPPING=10;
   // Aderezos según el menú impreso. Nuggets, boneless, dedos de queso y salchipulpos usan los de las alitas.
+  // En los paquetes, cada alimento lleva los suyos (parts): primero los de uno y luego los del otro.
   var SAUCES={
     alitas:["Valentina","Queso ranch","BBQ","Mango habanero","Habanero normal","Tajín","Salsa inglesa","Salsa Maggie","Búfalo clásica","Buffalo Lemon & Pepper","Salsa Red Hot Wings"],
     papas:["Queso amarillo","Ketchup","Mayonesa","Valentina","Mango habanero"],
@@ -1615,7 +1628,18 @@
   function fruitLabel(k){ for(var i=0;i<FRUITS.length;i++){ if(FRUITS[i].key===k) return FRUITS[i].label; } return k; }
   function extrasOf(it, tops){ return it.tops ? Math.max(0, tops.length-it.tops) : 0; }
   function lineFor(baseId, fruit, tops){
-    var it=BASE[baseId]; tops=(tops||[]).slice().sort();
+    var it=BASE[baseId];
+    if(it.parts){
+      // tops = una lista de aderezos por alimento, en el orden del paquete.
+      var per=it.parts.map(function(p,i){ var a=(tops||[])[i]; return (Array.isArray(a) ? a : []).slice().sort(); });
+      var pk=[baseId, "", per.map(function(a){ return a.join("+"); }).join("/")].join("|");
+      if(!LINES[pk]){
+        LINES[pk]={key:pk, base:baseId, fruit:"", price:it.price,
+          name:it.name+(it.short ? " ("+it.short+")" : "")+" · "+it.parts.map(function(p,i){ return p.label+": "+(per[i].length ? per[i].join(", ") : "sin aderezo"); }).join(" · ")};
+      }
+      return pk;
+    }
+    tops=(tops||[]).slice().sort();
     var key=[baseId, fruit||"", tops.join("+")].join("|");
     if(!LINES[key]){
       var name=it.name+(it.short ? " ("+it.short+")" : "")+(fruit ? " · "+fruitLabel(fruit) : "");
@@ -1667,6 +1691,7 @@
   var TOP_MODE="nodos";
   function openTops(baseId){
     top={base:baseId, tops:[], extra:false};
+    if(BASE[baseId].parts){ top.packs=BASE[baseId].parts.map(function(){ return []; }); top.part=0; top.tops=top.packs[0]; }
     if(TOP_MODE==="nodos" || BASE[baseId].sauces){ openNodes(); return; }
     drawTops(); showOverlay($("topOverlay"));
   }
@@ -1731,12 +1756,61 @@
     var c=document.createElement("button"); c.type="button"; c.className="ncard"; c.id="nCenter";
     // La tarjeta resaltada crece hacia abajo si su contenido no cabe en el tamaño original.
     c.style.left=r.left+"px"; c.style.top=r.top+"px"; c.style.width=r.width+"px"; c.style.minHeight=r.height+"px";
-    c.onclick=function(){ commitTops(top.tops); };
+    c.onclick=function(){ if(it.parts && top.part<it.parts.length-1) packGo(top.part+1); else commitTops(it.parts ? top.packs : top.tops); };
     layer.appendChild(c);
     var panel=document.createElement("div"); panel.className="npanel"+(left ? "" : " fromright");
     panel.style.left=px+"px"; panel.style.width=pw+"px";
-    var grid=document.createElement("div"); grid.className="ngrid";
-    (it.sauces ? SAUCES[it.sauces] : TOPPINGS).forEach(function(t,i){
+    if(it.parts){
+      // Pestañas de los alimentos del paquete: se ve en cuál vas y lo que ya elegiste.
+      var tabs=document.createElement("div"); tabs.className="nparts"; tabs.id="nParts";
+      it.parts.forEach(function(p,i){
+        var tb=document.createElement("button"); tb.type="button"; tb.dataset.part=i;
+        tb.innerHTML="<b></b><small></small>"; tb.querySelector("b").textContent=p.label;
+        tb.onclick=function(){ packGo(i); };
+        tabs.appendChild(tb);
+      });
+      panel.appendChild(tabs);
+    }
+    var grid=document.createElement("div"); grid.className="ngrid"; grid.id="nGrid";
+    fillGrid(grid, it);
+    panel.appendChild(grid);
+    var bar=document.createElement("div"); bar.className="nbar";
+    bar.innerHTML="<button type='button' class='npill nnone' id='nNone'>"+(it.sauces ? "Sin aderezo" : "Sin topping")+"</button>"+
+      "<div class='nrow'><button type='button' class='npill' id='nBack'></button><button type='button' class='npill' id='nExtra'></button><button type='button' class='npill' id='nClear'>Borrar</button></div>";
+    panel.appendChild(bar);
+    layer.appendChild(panel);
+    $("nExtra").onclick=function(){ top.extra=!top.extra; drawNodes(); };
+    $("nClear").onclick=function(){ top.tops.length=0; drawNodes(); };
+    $("nBack").onclick=function(){ if(top.part>0) packGo(top.part-1); };
+    $("nNone").onclick=function(){
+      if(it.parts){ top.tops.length=0; if(top.part<it.parts.length-1){ packGo(top.part+1); return; } commitTops(top.packs); return; }
+      commitTops([]);
+    };
+    drawNodes();
+    layer.classList.add("open");
+    placePanel(panel, r, H, dockH);
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ layer.classList.add("spread"); }); });
+  }
+  // Alinea el panel con la tarjeta sin salirse de la pantalla ni tapar la barra de Cobrar.
+  function placePanel(panel, r, H, dockH){
+    var ph=panel.offsetHeight, py=r.top+r.height/2-ph/2;
+    py=Math.min(Math.max(py, 8), H-dockH-8-ph);
+    panel.style.top=py+"px";
+    panel._r=r;
+  }
+  // Paquetes: pasa al alimento i (sus aderezos aparecen en la cuadrícula).
+  function packGo(i){
+    var it=BASE[top.base]; if(!it || !it.parts || i<0 || i>=it.parts.length) return;
+    top.part=i; top.tops=top.packs[i];
+    var grid=$("nGrid"); grid.innerHTML=""; fillGrid(grid, it);
+    grid.querySelectorAll(".node").forEach(function(b){ b.style.transitionDelay="0ms"; });
+    drawNodes();
+    var panel=grid.parentNode, dockH=$("dock").classList.contains("hidden") ? 0 : $("dock").offsetHeight;
+    if(panel._r) placePanel(panel, panel._r, innerHeight, dockH);
+  }
+  function fillGrid(grid, it){
+    var list = it.parts ? SAUCES[it.parts[top.part].sauces] : (it.sauces ? SAUCES[it.sauces] : TOPPINGS);
+    list.forEach(function(t,i){
       var b=document.createElement("button"); b.type="button"; b.className="node";
       b.style.transitionDelay=(i*14)+"ms";
       b.innerHTML="<span class='nt'></span><span class='nc'></span>";
@@ -1750,26 +1824,11 @@
       };
       grid.appendChild(b);
     });
-    panel.appendChild(grid);
-    var bar=document.createElement("div"); bar.className="nbar";
-    bar.innerHTML="<button type='button' class='npill nnone' id='nNone'>"+(it.sauces ? "Sin aderezo" : "Sin topping")+"</button>"+
-      "<div class='nrow'><button type='button' class='npill' id='nExtra'></button><button type='button' class='npill' id='nClear'>Borrar</button></div>";
-    panel.appendChild(bar);
-    layer.appendChild(panel);
-    $("nExtra").onclick=function(){ top.extra=!top.extra; drawNodes(); };
-    $("nClear").onclick=function(){ top.tops=[]; drawNodes(); };
-    $("nNone").onclick=function(){ commitTops([]); };
-    drawNodes();
-    layer.classList.add("open");
-    // Alinea el panel con la tarjeta sin salirse de la pantalla ni tapar la barra de Cobrar.
-    var ph=panel.offsetHeight, py=r.top+r.height/2-ph/2;
-    py=Math.min(Math.max(py, 8), H-dockH-8-ph);
-    panel.style.top=py+"px";
-    requestAnimationFrame(function(){ requestAnimationFrame(function(){ layer.classList.add("spread"); }); });
   }
   function drawNodes(){
     var it=BASE[top.base];
     if(it.sauces){ drawSauces(it); return; }
+    $("nBack").classList.add("hidden");
     var inc=it.tops, n=top.tops.length, full=n>=inc && !top.extra;
     document.querySelectorAll("#nodeLayer .node").forEach(function(b){
       var t=b.querySelector(".nt").textContent;
@@ -1794,6 +1853,7 @@
   }
   function drawSauces(it){
     var n=top.tops.length;
+    $("nBack").classList.add("hidden");
     document.querySelectorAll("#nodeLayer .node").forEach(function(b){
       var on=top.tops.indexOf(b.querySelector(".nt").textContent)>=0;
       b.classList.toggle("on", on); b.querySelector(".nc").textContent = on ? "✓" : ""; b.disabled=false;
@@ -1804,6 +1864,21 @@
     $("nCenter").querySelector("i").textContent = money(it.price);
     $("nCenter").querySelector("em").textContent = n===0 ? "Sin aderezo" : "Agregar";
     $("nNone").classList.toggle("hidden", n>0);
+    if(it.parts){
+      var last=top.part===it.parts.length-1, pl=it.parts[top.part].label;
+      $("nCenter").querySelector("span").textContent = pl+": "+(n===0 ? "elige aderezos" : top.tops.join(", "));
+      $("nCenter").querySelector("em").textContent = last ? "Agregar" : "Siguiente: "+it.parts[top.part+1].label;
+      $("nNone").textContent="Sin aderezo en "+pl.toLowerCase();
+      $("nNone").classList.remove("hidden");
+      $("nBack").textContent="‹ Atrás";
+      $("nBack").classList.toggle("hidden", top.part===0);
+      document.querySelectorAll("#nParts button").forEach(function(tb){
+        var i=Number(tb.dataset.part), k=top.packs[i].length;
+        tb.classList.toggle("on", i===top.part);
+        tb.classList.toggle("done", i!==top.part && (k>0 || i<top.part));
+        tb.querySelector("small").textContent = k ? (k===1 ? top.packs[i][0] : k+" aderezos") : (i<top.part ? "Sin aderezo" : "");
+      });
+    }
     $("nExtra").classList.add("hidden");
     $("nClear").classList.toggle("hidden", n===0);
   }
