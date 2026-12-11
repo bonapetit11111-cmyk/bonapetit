@@ -3876,12 +3876,45 @@
     var days=Object.keys(ch);
     if(days.length || cfgCh){
       data.sales=data.sales.filter(Boolean); data.movements=data.movements.filter(Boolean);
+      days.forEach(fixDupOrders);
       days.forEach(markLocal);
       saveLocal();
       renderSoft();
     }
     return days.length || cfgCh;
   }
+  // Dos teléfonos que cobran casi al mismo tiempo pueden darle el mismo número a dos órdenes.
+  // Al juntarse, la que se cobró primero se queda con su número y la otra toma el siguiente libre.
+  // Todos los teléfonos llegan al mismo resultado, porque siguen la misma regla.
+  function fixDupOrders(D, quiet){
+    var sales=data.sales.filter(function(x){ return x && x.date===D && !x.voided && x.orderNo; });
+    var byNo={}, max=0, moved=[];
+    sales.forEach(function(x){ (byNo[x.orderNo]=byNo[x.orderNo]||[]).push(x); if(x.orderNo>max) max=x.orderNo; });
+    var dup=[];
+    Object.keys(byNo).forEach(function(n){
+      var g=byNo[n]; if(g.length<2) return;
+      g.sort(function(a,b){ return ((a.time||0)-(b.time||0)) || (a.id<b.id ? -1 : a.id>b.id ? 1 : 0); });
+      dup=dup.concat(g.slice(1));
+    });
+    if(!dup.length) return;
+    dup.sort(function(a,b){ return ((a.time||0)-(b.time||0)) || (a.id<b.id ? -1 : a.id>b.id ? 1 : 0); });
+    dup.forEach(function(x){
+      var old=x.orderNo; x.orderNo=++max; moved.push([old, x]);
+      data.movements.forEach(function(m){ if(m && m.saleId===x.id) m.concept="Orden #"+x.orderNo; });
+    });
+    stampDay(D, Date.now()); markLocal(D);
+    if(quiet) return true;
+    var x=moved[0];
+    toast(moved.length===1
+      ? "Dos teléfonos cobraron al mismo tiempo: la orden #"+x[0]+(x[1].time ? " de las "+timeLabel(x[1].time) : "")+" ahora es #"+x[1].orderNo+"."
+      : "Dos teléfonos cobraron al mismo tiempo: "+moved.length+" órdenes cambiaron de número.");
+  }
+  // Al abrir: arregla números repetidos que hayan quedado de antes.
+  (function(){
+    var ds={}, any=false; data.sales.forEach(function(x){ if(x && x.orderNo && !x.voided) ds[x.date]=1; });
+    Object.keys(ds).forEach(function(D){ if(fixDupOrders(D, true)) any=true; });
+    if(any) saveLocal();
+  })();
   function gsKick(ms){
     if(!GS.on || GS.blocked) return;
     clearTimeout(GS.t); GS.t=setTimeout(gsSync, ms==null ? 800 : ms);
