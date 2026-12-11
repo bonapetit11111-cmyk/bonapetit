@@ -893,7 +893,7 @@
   /* Métodos de pago apilados en el mismo lugar: cambian con un fundido, sin saltos */
   .paybody{display:grid;align-items:start;overflow:hidden;padding:3px;margin:-3px}
   .paybody > *{grid-area:1/1;min-width:0}
-  .paybody.measure > *,.paybody.measure #mixRecvBox{display:block!important;visibility:hidden!important;animation:none!important}
+  .paybody.measure > *{display:block!important;visibility:hidden!important;animation:none!important}
   .kpopen .paybody{min-height:0!important}
   .paybody > .out{pointer-events:none}
   .transnote{border:1.5px dashed var(--line);border-radius:16px;padding:1rem;margin-top:.2rem}
@@ -2181,12 +2181,16 @@
   // La hoja nunca se desplaza por dentro: si el contenido no cabe en el alto visible
   // (por ejemplo con el teclado abierto), se compacta un nivel más hasta que quepa.
   var FIT=["fit1","kpopen","kptight","fit4"], fitT=null;
+  var TOUCH=window.matchMedia && matchMedia("(pointer:coarse)").matches;
   function fitSheet(){
     var ov=$("payOverlay"), sh=ov && ov.querySelector(".sheet"); if(!sh || !ov.classList.contains("open")) return;
     if(sh.classList.contains("dragging") || sh.classList.contains("snapback")){ clearTimeout(fitT); fitT=setTimeout(fitSheet, 250); return; }
     ov.classList.remove.apply(ov.classList, FIT.concat(["kp-mixcash","kp-mixrecv"]));
     sh.scrollTop=0;
-    for(var i=0;i<FIT.length && sh.scrollHeight>sh.clientHeight+1;i++){
+    // En celular, mientras escribes la hoja se compacta de una vez: algunas apps (como la de Claude)
+    // no avisan que salió el teclado y el total quedaba fuera de la vista.
+    var typing = kpTarget && TOUCH;
+    for(var i=0;i<FIT.length && (sh.scrollHeight>sh.clientHeight+1 || (typing && i<2));i++){
       ov.classList.add(FIT[i]);
       // En combinado, con poco espacio solo se muestra el campo que estás llenando.
       if(FIT[i]==="kpopen" && kpTarget){
@@ -2201,7 +2205,7 @@
     requestAnimationFrame(fitSheet);
     clearTimeout(fitT); fitT=setTimeout(fitSheet, 240);
   }
-  window.addEventListener("resize", queueFit);
+  window.addEventListener("resize", function(){ fitPayToKeyboard(); queueFit(); });
   function fitCompact(){
     var ov=$("payOverlay"), sh=ov.querySelector(".sheet"); if(!sh || !ov.classList.contains("kpopen")) return;
     ov.classList.remove("kptight");
@@ -2220,7 +2224,7 @@
   // así la hoja no sube ni baja al cambiar de método.
   function lockPayHeight(){
     var pb=$("payBody"); if(!pb) return;
-    pb.style.minHeight=""; queueFit(); return;
+    pb.style.minHeight="";
     // Mide con todo lo que puede aparecer en combinado (botones rápidos, cambio, desglose).
     var mq=$("mixQuick"), tmp=[];
     if(!mq.children.length){ var d=document.createElement("button"); d.textContent="$0"; mq.appendChild(d); tmp.push(d); }
@@ -2231,6 +2235,7 @@
     tmp.forEach(function(d){ d.remove(); });
     fills.forEach(function(f){ f[0].textContent=f[1]; });
     pb.style.minHeight=h+"px";
+    queueFit();
   }
   // Lista del pedido dentro de la hoja de cobro: se abre con el botón de la lista, junto a la ×.
   function fillPayList(){
@@ -2271,7 +2276,7 @@
   function closePay(){ hideOverlay($("payOverlay"), function(){ closeKeypad(); }); }
   // Deslizar la hoja hacia abajo la cierra y regresa al pedido (el pedido no se borra).
   function swipeToClose(ov, onClosed){
-    var sh=ov.querySelector(".sheet"), y0=0, x0=0, dy=0, drag=false, armed=false, raf=0, pts=[];
+    var sh=ov.querySelector(".sheet"), y0=0, x0=0, dy=0, drag=false, armed=false, raf=0, pts=[], kbAtStart=false;
     var SLOP=6;
     var shH=1;
     function paint(){
@@ -2282,6 +2287,7 @@
       if(e.touches.length!==1){ armed=false; return; }
       // Dentro de la lista del pedido, deslizar mueve la lista, no cierra la hoja.
       armed = sh.scrollTop<=0 && !(e.target.closest && e.target.closest(".plistpanel")); drag=false; dy=0; pts=[];
+      kbAtStart = !!(document.activeElement && sh.contains(document.activeElement) && document.activeElement.classList.contains("kpin"));
       y0=e.touches[0].clientY; x0=e.touches[0].clientX;
     }, {passive:true});
     sh.addEventListener("touchmove", function(e){
@@ -2308,7 +2314,12 @@
       var v=0; if(pts.length>1){ var a=pts[0], b=pts[pts.length-1]; v=(b[1]-a[1])/Math.max(1,b[0]-a[0]); }
       sh.classList.remove("dragging"); sh.classList.add("snapback");
       void sh.offsetHeight;
-      if(dy>Math.min(140, shH*0.3) || (v>0.5 && dy>30)){
+      if(kbAtStart && (dy>40 || (v>0.3 && dy>15))){
+        // Con el teclado abierto, deslizar hacia abajo solo lo esconde; la hoja se queda.
+        var ka=document.activeElement; if(ka && ka.blur) ka.blur();
+        dy=0; sh.style.transform="";
+        setTimeout(function(){ sh.classList.remove("snapback"); }, 220);
+      } else if(dy>Math.min(140, shH*0.3) || (v>0.5 && dy>30)){
         var act=document.activeElement; if(act && act.blur && sh.contains(act)) act.blur();
         sh.style.transform="translate3d(0,100%,0)";
         ov.style.transition="background-color .2s"; ov.style.backgroundColor="rgba(10,4,3,0)";
@@ -2503,6 +2514,7 @@
     document.querySelectorAll("#payOverlay .pinput").forEach(function(w){ w.classList.toggle("active", w.contains(input)); });
     // La hoja solo se compacta mientras el teclado del celular esté realmente abierto (ver fitPayToKeyboard).
     fitPayToKeyboard(); queueFit();
+    [150,350,700].forEach(function(t){ setTimeout(function(){ if(kpTarget){ fitPayToKeyboard(); } }, t); });
   }
   function closeKeypad(){
     kpTarget=null;
