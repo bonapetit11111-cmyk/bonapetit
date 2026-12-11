@@ -691,16 +691,16 @@
   .nodelayer.sauces .npanel .node{min-height:2.9rem;font-size:.8rem;line-height:1.15;padding:.3rem .25rem}
   .nodelayer.sauces .ngrid{gap:.35rem}
   /* Paquetes: los alimentos son "pasos" (barra oscura, sin bordes), distintos de los botones de aderezo */
-  .nparts{display:flex;gap:2px;padding:3px;border-radius:14px;background:var(--ink);opacity:0;transition:opacity .15s .05s}
+  .nparts{display:flex;flex-direction:column;gap:2px;padding:3px;border-radius:14px;background:var(--ink);opacity:0;transition:opacity .15s .05s}
   .nodelayer.spread .nparts{opacity:1}
-  .nparts button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.05rem;min-height:2.6rem;padding:.2rem .3rem;
+  .nparts button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.05rem;min-height:2.3rem;padding:.3rem .6rem;text-align:left;
     border-radius:11px;border:0;background:transparent;color:var(--bg);opacity:.7;font:inherit}
-  .nparts b{font-size:.76rem;line-height:1.1;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .nparts small{font-size:.66rem;line-height:1.1;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nparts b{font-size:.82rem;line-height:1.15;font-weight:800;flex:none}
+  .nparts small{font-size:.72rem;line-height:1.15;font-weight:600;text-align:left}
   .nparts small:empty{display:none}
   .nparts button.done{opacity:1}
-  .nparts button.on{opacity:1;background:var(--bg);color:var(--ink);flex:2.2}
-  .nhint{font-size:.8rem;font-weight:800;color:var(--ink);padding:0 .15rem;margin-bottom:-.2rem}
+  .nparts button.on{opacity:1;background:var(--bg);color:var(--ink)}
+  .nhint{align-self:flex-start;font-size:.8rem;font-weight:800;color:var(--ink);background:var(--bg);border-radius:999px;padding:.2rem .65rem}
   .nodelayer.sauces .npanel #nNone{white-space:normal;line-height:1.15}
   .nback{position:absolute;inset:0;background:rgba(10,4,3,.7);opacity:0;transition:opacity .14s}
   .nodelayer.spread .nback{opacity:1}
@@ -1770,7 +1770,6 @@
         tabs.appendChild(tb);
       });
       panel.appendChild(tabs);
-      var hint=document.createElement("div"); hint.className="nhint"; hint.id="nHint"; panel.appendChild(hint);
     }
     var grid=document.createElement("div"); grid.className="ngrid"; grid.id="nGrid";
     fillGrid(grid, it);
@@ -1873,12 +1872,11 @@
       $("nNone").classList.remove("hidden");
       $("nBack").textContent="‹ Atrás";
       $("nBack").classList.toggle("hidden", top.part===0);
-      $("nHint").textContent="Aderezos para "+pl.toLowerCase()+":";
       document.querySelectorAll("#nParts button").forEach(function(tb){
         var i=Number(tb.dataset.part), k=top.packs[i].length;
         tb.classList.toggle("on", i===top.part);
         tb.classList.toggle("done", i!==top.part && (k>0 || i<top.part));
-        tb.querySelector("small").textContent = k ? (k===1 ? top.packs[i][0] : k+" aderezos") : (i<top.part ? "Sin aderezo" : "");
+        tb.querySelector("small").textContent = k ? top.packs[i].join(", ") : (i<top.part ? "Sin aderezo" : "");
       });
     }
     $("nExtra").classList.add("hidden");
