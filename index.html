@@ -814,6 +814,17 @@
   .barrow .tabs{flex:1;margin:0;gap:.3rem}
   .barrow .tab{padding:.45rem .3rem;font-size:.9rem;min-height:2.1rem}
   .appbar .subtabs{margin:.4rem 0 0;gap:.35rem;justify-content:flex-end}
+  /* Estado de Google Sheets, a la izquierda de Pedido / Ventas de hoy */
+  .gspill{margin-right:auto;display:flex;align-items:center;gap:.4rem;min-width:0;flex:0 1 auto;max-width:42%;
+    border:0;background:none;color:var(--muted);font:inherit;font-size:.8rem;font-weight:700;padding:.3rem .2rem;cursor:pointer;touch-action:manipulation}
+  .gspill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gspill i{flex:none;width:.55rem;height:.55rem;border-radius:50%;background:var(--line);transition:background .3s}
+  .gspill.ok i{background:#1f9d6b}
+  .gspill.busy i{background:var(--amber);animation:gsBlink 1s ease-in-out infinite}
+  .gspill.warn{color:var(--red)} .gspill.warn i{background:var(--red)}
+  @keyframes gsBlink{50%{opacity:.3}}
+  @media (prefers-reduced-motion:reduce){.gspill.busy i{animation:none}}
+  .appbar #subV{flex-wrap:nowrap} .appbar #subV .subtab{flex:none;white-space:nowrap}
   .appbar .subtab{padding:.3rem .8rem;font-size:.85rem;min-height:1.9rem}
   @media (max-width:340px){.barrow{flex-wrap:wrap}.barrow .daybar,.barrow .tabs{flex:1 1 100%}}
   /* Un poco más grande */
@@ -959,6 +970,7 @@
   <!-- ============ VENDER ============ -->
   <section id="panelVender">
     <div class="subtabs" id="subV" role="tablist" aria-label="Subsecciones de Vender">
+      <button type="button" class="gspill off" id="gsPill" aria-live="polite"><i></i><span id="gsPillTxt">Sin conectar</span></button>
       <button class="subtab" data-vsub="pedido" aria-selected="true">Pedido</button>
       <button class="subtab" data-vsub="ventas" aria-selected="false">Ventas de hoy</button>
     </div>
@@ -3471,7 +3483,7 @@
     var t=SYNC_TXT[s]||SYNC_TXT.local, cls = (s==="ok"||s==="gsok") ? "ok" : (s==="saving"||s==="loading"||s==="gssaving"||s==="gsloading") ? "busy" : (s==="local" && !CLOUD_SYNC) ? "" : "warn";
     var chip=$("syncChip"); if(chip){ chip.className="syncchip "+cls; chip.textContent=t[0]; }
     var ln=$("syncLine"); if(ln) ln.textContent=t[1];
-    gsRender();
+    gsRender(); gsPill();
   }
   function markDirty(D){ if(D){ SY.dirty[D]=1; gsMark("day:"+D); } }
   // Quita movimientos y deja constancia (para que otro teléfono también los quite y no "revivan").
@@ -3977,6 +3989,22 @@
     try{ localStorage.removeItem(GS_CFG_KEY); localStorage.removeItem(GS_KEY); }catch(e){}
     setSync("local");
   }
+  // Indicador corto en Vender: verde = al día, amarillo = sincronizando, rojo = hay un problema.
+  var PILL={gsok:["ok","Sincronizado"], gssaving:["busy","Guardando…"], gsloading:["busy","Conectando…"],
+    gsoffline:["warn","Sin conexión"], gserror:["warn","Reintentando…"], gsclave:["warn","Revisa la clave"]};
+  function gsPill(){
+    var el=$("gsPill"); if(!el || !PILL) return;
+    var st=GS.on ? (GS.status||"gsloading") : "", v=PILL[st]||["off", IN_FRAME ? "Versión de prueba" : "Sin conectar"];
+    el.className="gspill "+v[0]; $("gsPillTxt").textContent=v[1];
+    el.setAttribute("aria-label","Google Sheets: "+v[1]);
+  }
+  $("gsPill").onclick=function(){
+    if(!GS.on){ toast(IN_FRAME ? "Aquí no se sincroniza: es la versión de prueba." : "No está conectado a Google Sheets. Conéctalo en Caja."); return; }
+    if(GS.status==="gsclave"){ gsOpenConnect(); return; }
+    var t=SYNC_TXT[GS.status]||SYNC_TXT.gsloading;
+    gsKick(0); toast(t[1]);
+  };
+  gsPill();
   function gsOpenConnect(){
     openSheet("<h3>Conectar con Google Sheets</h3>"+
       "<p class='sub'>Pega la URL de la app web de tu hoja (empieza con https://script.google.com y termina en /exec) y tu clave. Hazlo una vez en cada teléfono.</p>"+
