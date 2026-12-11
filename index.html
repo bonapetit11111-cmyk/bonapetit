@@ -690,17 +690,17 @@
   /* Aderezos: más opciones, botones un poco más bajos para que quepan junto a la tarjeta */
   .nodelayer.sauces .npanel .node{min-height:2.9rem;font-size:.8rem;line-height:1.15;padding:.3rem .25rem}
   .nodelayer.sauces .ngrid{gap:.35rem}
-  /* Paquetes: una pestaña por alimento */
-  .nparts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;opacity:0;transition:opacity .15s .05s}
+  /* Paquetes: los alimentos son "pasos" (barra oscura, sin bordes), distintos de los botones de aderezo */
+  .nparts{display:flex;gap:2px;padding:3px;border-radius:14px;background:var(--ink);opacity:0;transition:opacity .15s .05s}
   .nodelayer.spread .nparts{opacity:1}
-  .nparts button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.05rem;min-height:2.75rem;padding:.25rem .3rem;
-    border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit}
-  .nparts b{font-size:.78rem;line-height:1.1;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .nparts small{font-size:.7rem;line-height:1.1;color:var(--muted);font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nparts button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.05rem;min-height:2.6rem;padding:.2rem .3rem;
+    border-radius:11px;border:0;background:transparent;color:var(--bg);opacity:.7;font:inherit}
+  .nparts b{font-size:.76rem;line-height:1.1;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nparts small{font-size:.66rem;line-height:1.1;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .nparts small:empty{display:none}
-  .nparts button.on{border-color:var(--ac);background:var(--ac);color:#2a1a05}
-  .nparts button.on small{color:#2a1a05}
-  .nparts button.done{border-color:var(--ac)}
+  .nparts button.done{opacity:1}
+  .nparts button.on{opacity:1;background:var(--bg);color:var(--ink);flex:2.2}
+  .nhint{font-size:.8rem;font-weight:800;color:var(--ink);padding:0 .15rem;margin-bottom:-.2rem}
   .nodelayer.sauces .npanel #nNone{white-space:normal;line-height:1.15}
   .nback{position:absolute;inset:0;background:rgba(10,4,3,.7);opacity:0;transition:opacity .14s}
   .nodelayer.spread .nback{opacity:1}
@@ -1765,11 +1765,12 @@
       var tabs=document.createElement("div"); tabs.className="nparts"; tabs.id="nParts";
       it.parts.forEach(function(p,i){
         var tb=document.createElement("button"); tb.type="button"; tb.dataset.part=i;
-        tb.innerHTML="<b></b><small></small>"; tb.querySelector("b").textContent=p.label;
+        tb.innerHTML="<b></b><small></small>"; tb.querySelector("b").textContent=(i+1)+". "+p.label;
         tb.onclick=function(){ packGo(i); };
         tabs.appendChild(tb);
       });
       panel.appendChild(tabs);
+      var hint=document.createElement("div"); hint.className="nhint"; hint.id="nHint"; panel.appendChild(hint);
     }
     var grid=document.createElement("div"); grid.className="ngrid"; grid.id="nGrid";
     fillGrid(grid, it);
@@ -1872,6 +1873,7 @@
       $("nNone").classList.remove("hidden");
       $("nBack").textContent="‹ Atrás";
       $("nBack").classList.toggle("hidden", top.part===0);
+      $("nHint").textContent="Aderezos para "+pl.toLowerCase()+":";
       document.querySelectorAll("#nParts button").forEach(function(tb){
         var i=Number(tb.dataset.part), k=top.packs[i].length;
         tb.classList.toggle("on", i===top.part);
