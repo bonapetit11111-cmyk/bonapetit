@@ -1,5 +1,5 @@
 /**
- * Bon Appétit · Ventas y Caja — conexión con Google Sheets (versión 2)
+ * Bon Appétit · Ventas y Caja — conexión con Google Sheets (versión 1)
  *
  * Qué hacer (una sola vez):
  *  1. Cambia la CLAVE de abajo por una palabra secreta tuya, sin espacios
@@ -9,17 +9,13 @@
  *     Ejecutar como: Yo. Quién tiene acceso: Cualquier usuario. → Implementar.
  *  4. Copia la "URL de la aplicación web": es la que pondrás en la app.
  *
- * Para ACTUALIZAR este código (si ya lo tenías): pega el nuevo, vuelve a poner tu CLAVE, guarda y ve a
- *     Implementar → Administrar implementaciones → ✏️ Editar → Versión: Nueva versión → Implementar.
- *     Así la URL sigue siendo la misma y no hay que tocar los teléfonos.
- *
  * Esta hoja es para VER y sumar tus ventas. Los cambios se hacen en la app:
  * si escribes en una celda, la app no se entera y puede volver a escribir encima.
  * No cambies los nombres de las pestañas ni borres columnas.
  */
 const CLAVE = "cambia-esta-clave";
 
-const VERSION = 2;
+const VERSION = 1;
 const LIMITE = 1000; // registros por respuesta
 const SIN_CLAVE = "cambia-esta-clave";
 
@@ -32,9 +28,6 @@ const SIS = ["id", "rev", "u", "borrada", "datos"];
 // Caja: una fila por día con el capital inicial y el corte.
 const CAJA = { nombre: "Caja", cols: ["Fecha", "Capital inicial", "Corte", "Efectivo contado", "Diferencia", "id", "rev", "u capital", "u corte", "corte"], visibles: 5, dinero: [2, 4, 5] };
 const CONFIG = { nombre: "Config", cols: ["id", "rev", "u", "datos"] };
-// Lo que se eliminó en la app: la fila se quita de Ventas/Movimientos y aquí queda solo la constancia
-// (oculta), para que los demás teléfonos también lo quiten.
-const BORRADAS = { nombre: "Borradas", cols: ["tipo", "id", "rev", "u", "fecha"] };
 
 /* ---------- Preparar la hoja (botón ▶ Ejecutar) ---------- */
 function preparar() {
@@ -51,7 +44,6 @@ function prepararHojas_() {
   });
   hoja_(CAJA.nombre, CAJA.cols, CAJA.visibles);
   hoja_(CONFIG.nombre, CONFIG.cols, CONFIG.cols.length).hideSheet();
-  hojaBorradas_();
   // Quita la pestaña vacía que trae una hoja nueva.
   ["Hoja 1", "Hoja1", "Sheet1"].forEach(function (n) {
     const h = ss.getSheetByName(n);
@@ -71,75 +63,6 @@ function hoja_(nombre, cols, visibles) {
     if (visibles < cols.length) sh.hideColumns(visibles + 1, cols.length - visibles);
   }
   return sh;
-}
-
-function hojaBorradas_() {
-  const ss = SpreadsheetApp.getActive();
-  let sh = ss.getSheetByName(BORRADAS.nombre);
-  if (!sh) {
-    sh = hoja_(BORRADAS.nombre, BORRADAS.cols, BORRADAS.cols.length);
-    sh.getRange("A:E").setNumberFormat("@");
-    sh.hideSheet();
-  }
-  return sh;
-}
-
-function leerBorradas_() {
-  const sh = hojaBorradas_(), n = Math.max(0, sh.getLastRow() - 1);
-  const filas = n ? sh.getRange(2, 1, n, 5).getValues() : [];
-  const idx = {};
-  filas.forEach(function (r, i) { idx[r[0] + ":" + r[1]] = i; });
-  return { sh: sh, filas: filas, idx: idx, nuevas: [] };
-}
-
-// Anota que algo se eliminó (o lo actualiza) con un número de cambio nuevo.
-function anotarBorrada_(ctx, tipo, id, u, fecha) {
-  const B = ctx.bor, key = tipo + ":" + id;
-  ctx.rev++;
-  const fila = [tipo, id, String(ctx.rev), String(u), String(fecha || "")];
-  const i = B.idx[key];
-  if (i === undefined) { B.idx[key] = B.filas.length; B.filas.push(fila); B.nuevas.push(B.filas.length - 1); }
-  else { B.filas[i] = fila; B.cambiadas = B.cambiadas || {}; B.cambiadas[i] = 1; }
-}
-
-function guardarBorradas_(B) {
-  const sh = B.sh, cambiadas = Object.keys(B.cambiadas || {}).map(Number);
-  B.nuevas.forEach(function (i) { cambiadas.push(i); });
-  if (!cambiadas.length) return;
-  const a = Math.min.apply(null, cambiadas), b = Math.max.apply(null, cambiadas);
-  asegurarFilas_(sh, b + 2);
-  sh.getRange(a + 2, 1, b - a + 1, 5).setNumberFormat("@").setValues(B.filas.slice(a, b + 1));
-}
-
-// Quita filas de una pestaña (de abajo hacia arriba, juntando las seguidas).
-function quitarFilas_(sh, indices) {
-  indices.sort(function (a, b) { return b - a; });
-  let k = 0;
-  while (k < indices.length) {
-    let fin = indices[k], ini = fin;
-    while (k + 1 < indices.length && indices[k + 1] === ini - 1) { k++; ini = indices[k]; }
-    sh.deleteRows(ini + 2, fin - ini + 1);
-    k++;
-  }
-}
-
-// Una sola vez: las filas que antes se quedaban como "Borrada" pasan a la pestaña oculta.
-function migrarBorradas_(ctx) {
-  const props = PropertiesService.getScriptProperties();
-  if (props.getProperty("borradas2")) return;
-  ["s", "m"].forEach(function (tipo) {
-    const H = HOJAS[tipo], sh = hojaDe_(H.nombre), nv = H.vista.length, n = Math.max(0, sh.getLastRow() - 1);
-    if (!n) return;
-    const sis = sh.getRange(2, nv + 1, n, SIS.length).getValues(), quitar = [];
-    sis.forEach(function (r, i) {
-      if (r[0] === "" || r[3] !== true) return;
-      let f = ""; try { f = (JSON.parse(r[4]) || {}).date || ""; } catch (err) {}
-      if (ctx.bor.idx[tipo + ":" + r[0]] === undefined) anotarBorrada_(ctx, tipo, String(r[0]), Number(r[2]) || 0, f);
-      quitar.push(i);
-    });
-    if (quitar.length) quitarFilas_(sh, quitar);
-  });
-  props.setProperty("borradas2", "1");
 }
 
 function hojaDe_(nombre) {
@@ -180,11 +103,8 @@ function doPost(e) {
     rev = Number(props.getProperty("rev")) || 0;
     ctx.rev = rev;
     const since = q.epoca === epoca ? Number(q.since) || 0 : 0;
-    ctx.bor = leerBorradas_();
-    migrarBorradas_(ctx);
     aplicar_("s", push.s, ctx);
     aplicar_("m", push.m, ctx);
-    guardarBorradas_(ctx.bor);
     aplicarCaja_(push.cap, push.co, ctx);
     aplicarConfig_(push.cfg, ctx);
     const res = leer_(since, ctx);
@@ -237,38 +157,31 @@ function aplicar_(tipo, lista, ctx) {
   const fila = {};
   sis.forEach(function (r, i) { if (r[0] !== "") fila[String(r[0])] = i; });
   const nuevas = [];
-  const quitar = [];
   lista.forEach(function (x) {
     if (!x || !x.id) return;
     const id = String(x.id), u = Number(x.u) || 0, del = !!x.del;
     const datos = del ? { _del: true, _u: u, date: x.d } : x.datos;
-    const i = fila[id], yaBorrada = ctx.bor.idx[tipo + ":" + id] !== undefined;
-    // Lo eliminado se queda eliminado: si un teléfono lo manda otra vez, se le avisa que ya no existe.
-    if (yaBorrada) { if (!del) ctx.conflictos[tipo][id] = 1; if (i !== undefined && i >= 0) quitar.push(i); fila[id] = -1; return; }
-    if (del) {
-      anotarBorrada_(ctx, tipo, id, u, x.d || (datos && datos.date));
-      ctx.escritos[tipo][id] = 1;
-      if (i !== undefined && i >= 0) quitar.push(i);
-      fila[id] = -1;
-      return;
-    }
+    const i = fila[id];
     if (i === undefined) {
       ctx.rev++;
       fila[id] = -1;
-      nuevas.push(vista_(x.vista, nv).concat([id, ctx.rev, u, "", JSON.stringify(datos)]));
+      nuevas.push(vista_(x.vista, nv).concat([id, ctx.rev, u, del ? true : "", JSON.stringify(datos)]));
       ctx.escritos[tipo][id] = 1;
       return;
     }
     if (i < 0) return; // repetido en el mismo envío
-    const uOld = Number(sis[i][2]) || 0;
-    if (u > uOld) {
+    const uOld = Number(sis[i][2]) || 0, delOld = sis[i][3] === true;
+    if (delOld) { if (!del) ctx.conflictos[tipo][i] = 1; return; }
+    if (del || u > uOld) {
       ctx.rev++;
-      sh.getRange(i + 2, 1, 1, ancho).setValues([vista_(x.vista, nv).concat([id, ctx.rev, u, "", JSON.stringify(datos)])]);
+      sh.getRange(i + 2, 1, 1, ancho).setValues([vista_(x.vista, nv).concat([id, ctx.rev, u, del ? true : "", JSON.stringify(datos)])]);
       formatos_(sh, i + 2, 1, H.dinero);
-      sis[i] = [id, ctx.rev, u, ""];
+      sis[i] = [id, ctx.rev, u, del];
       ctx.escritos[tipo][id] = 1;
+    } else if (u < uOld) {
+      ctx.conflictos[tipo][i] = 1; // la hoja tiene algo más nuevo: se lo devolvemos
     } else {
-      ctx.conflictos[tipo][id] = 1; // la hoja tiene algo más nuevo (o igual): se lo devolvemos
+      ctx.conflictos[tipo][i] = 1; // misma hora: gana lo que ya estaba en la hoja
     }
   });
   if (nuevas.length) {
@@ -277,7 +190,6 @@ function aplicar_(tipo, lista, ctx) {
     sh.getRange(desde, 1, nuevas.length, ancho).setValues(nuevas);
     formatos_(sh, desde, nuevas.length, H.dinero);
   }
-  if (quitar.length) quitarFilas_(sh, quitar);
 }
 
 function leerCaja_() {
@@ -349,7 +261,7 @@ function leer_(since, ctx) {
     if (!n) return;
     const col = sh.getRange(2, nv + 1, n, 2).getValues(); // id, rev
     col.forEach(function (r, i) {
-      const rv = Number(r[1]) || 0, conf = ctx.conflictos[tipo][String(r[0])];
+      const rv = Number(r[1]) || 0, conf = ctx.conflictos[tipo][i];
       if (conf || (rv > since && !ctx.escritos[tipo][String(r[0])])) cand.push({ rev: conf ? 0 : rv, tipo: tipo, i: i });
     });
   });
@@ -360,12 +272,6 @@ function leer_(since, ctx) {
     const wCap = ctx.escritos.caja[d + ":cap"], wCo = ctx.escritos.caja[d + ":co"];
     const mio = (wCap || wCo) && (r[7] === "" || wCap) && (r[8] === "" || wCo);
     if (conf || (rv > since && !mio)) cand.push({ rev: conf ? 0 : rv, tipo: "caja", i: i });
-  });
-  ctx.bor.filas.forEach(function (r, i) {
-    const tipo = r[0], id = String(r[1]), rv = Number(r[2]) || 0;
-    if (tipo !== "s" && tipo !== "m") return;
-    const conf = ctx.conflictos[tipo][id];
-    if (conf || (rv > since && !ctx.escritos[tipo][id])) cand.push({ rev: conf ? 0 : rv, tipo: "bor", i: i });
   });
   const shc = hojaDe_(CONFIG.nombre);
   if (shc.getLastRow() > 1) {
@@ -395,9 +301,6 @@ function leer_(since, ctx) {
       const r = C.filas[c.i], d = String(r[5]);
       if (r[7] !== "") res.cap.push({ d: d, v: Number(r[1]) || 0, u: Number(r[7]) || 0 });
       if (r[8] !== "" && r[9]) { try { res.co.push({ d: d, u: Number(r[8]) || 0, datos: JSON.parse(r[9]) }); } catch (err) {} }
-    } else if (c.tipo === "bor") {
-      const r = ctx.bor.filas[c.i], u = Number(r[3]) || 0;
-      res[r[0]].push({ id: String(r[1]), u: u, del: true, datos: { _del: true, _u: u, date: String(r[4]) } });
     } else if (c.tipo === "cfg") {
       try { res.cfg = { u: Number(c.fila[2]) || 0, datos: JSON.parse(c.fila[3]) }; } catch (err) {}
     }

@@ -91,13 +91,6 @@
   .amt{font-weight:800;font-size:1.05rem;white-space:nowrap}
   .amt.in{color:var(--green)} .amt.out{color:var(--red)}
   .empty{color:var(--muted);text-align:center;padding:1.4rem .5rem}
-  /* Órdenes anuladas: aviso al final de Ventas de hoy para eliminarlas definitivamente */
-  .voidbar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin:0 0 1rem;padding:.55rem .4rem .55rem .9rem;
-    border:1.5px dashed var(--line);border-radius:14px;color:var(--muted);font-size:.9rem}
-  .voidlist{margin:.2rem 0 .8rem;max-height:40vh;overflow-y:auto}
-  .voidlist .vl{display:flex;justify-content:space-between;gap:.6rem;padding:.45rem 0;border-bottom:1px dashed var(--line);font-size:.92rem}
-  .voidlist .vl span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .voidlist .vl b{flex:none;text-decoration:line-through;color:var(--muted)}
   /* Product grid */
   .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
   @media (max-width:330px){.grid{grid-template-columns:1fr}}
@@ -994,7 +987,6 @@
         <div class="kv" id="salesCardRow"><span class="k">Tarjeta</span><span class="v" id="salesCard">$0.00</span></div>
         <div class="kv"><span class="k">Transferencia</span><span class="v" id="salesTrans">$0.00</span></div>
       </div>
-      <div class="voidbar hidden" id="voidBar"><span id="voidTxt"></span><button type="button" class="btn danger small" id="voidDel">Eliminar</button></div>
       <div class="mixmode salesview" id="salesView" role="group" aria-label="Ver ventas">
         <button type="button" data-sv="orden" aria-pressed="true">Por orden</button>
         <button type="button" data-sv="producto" aria-pressed="false">Por producto</button>
@@ -2743,7 +2735,6 @@
     $("salesCardRow").classList.toggle("hidden", !(tt.card>0));
     $("salesTrans").textContent=money(tt.trans);
     var list=$("salesList");
-    renderVoidBar();
     if(!sales.length){ list.innerHTML="<div class='empty'>Sin ventas registradas este día.</div>"; return; }
     list.innerHTML="";
     sales.map(function(s,i){ return [s,i]; }).sort(function(a,b){ return ((b[0].time||0)-(a[0].time||0)) || (b[1]-a[1]); })
@@ -2779,39 +2770,6 @@
       list.appendChild(row);
     });
   }
-
-  /* ---------- Órdenes anuladas: eliminarlas definitivamente (de este teléfono, los demás y la hoja) ---------- */
-  function voidedOf(D){ return data.sales.filter(function(s){ return s.voided && (!D || s.date===D); }); }
-  function renderVoidBar(){
-    var n=voidedOf(state.day).length, bar=$("voidBar");
-    bar.classList.toggle("hidden", !n);
-    if(n) $("voidTxt").textContent = n===1 ? "1 orden anulada" : n+" órdenes anuladas";
-  }
-  function purgeVoided(list){
-    var now=Date.now(), ids={};
-    list.forEach(function(s){
-      ids[s.id]=1;
-      data.tomb[s.id]={d:s.date, u:now, k:"s"}; delete SEEN["s:"+s.id];
-      if(CLOUD_SYNC) markDirty(s.date); gsMark("s:"+s.id); markLocal(s.date);
-    });
-    data.sales=data.sales.filter(function(s){ return !ids[s.id]; });
-    save(); renderAll();
-  }
-  $("voidDel").onclick=function(){
-    var day=voidedOf(state.day), all=voidedOf(null), rows="";
-    day.forEach(function(s){
-      rows+="<div class='vl'><span>"+esc((s.orderNo ? "#"+s.orderNo+" · " : "")+saleDetail(s))+"</span><b>"+money(s.total)+"</b></div>";
-    });
-    openSheet("<h3>¿Eliminar las órdenes anuladas?</h3>"+
-      "<p class='sub'>Se borran para siempre de este teléfono, de tus otros teléfonos y de tu hoja de Google. No cambia ningún total.</p>"+
-      "<div class='voidlist'>"+rows+"</div>"+
-      "<div class='actions'><button class='btn danger' id='vdDay' style='flex:1'>Eliminar "+(day.length===1 ? "esta" : "estas "+day.length)+"</button>"+
-      "<button class='btn ghost' id='vdCancel' style='flex:1'>Cancelar</button></div>"+
-      (all.length>day.length ? "<div class='actions'><button class='btn danger' id='vdAll' style='flex:1'>Eliminar todas las anuladas de todos los días ("+all.length+")</button></div>" : ""));
-    $("vdDay").onclick=function(){ closeSheet(); var n=voidedOf(state.day); purgeVoided(n); toast(n.length===1 ? "Orden anulada eliminada." : n.length+" órdenes anuladas eliminadas."); };
-    $("vdCancel").onclick=closeSheet;
-    if($("vdAll")) $("vdAll").onclick=function(){ closeSheet(); var n=voidedOf(null); purgeVoided(n); toast(n.length+" órdenes anuladas eliminadas."); };
-  };
 
   /* ---------- Caja ---------- */
   function svgIco(p, sw){ return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(sw||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'; }
