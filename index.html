@@ -698,6 +698,14 @@
   .nparts b{font-size:.82rem;line-height:1.15;font-weight:800;flex:none}
   .nparts small{font-size:.72rem;line-height:1.15;font-weight:600;text-align:left}
   .nparts small:empty{display:none}
+  .nparts button{transition:background-color .22s ease,color .22s ease,opacity .22s ease}
+  /* Animaciones suaves: al marcar un aderezo, al cambiar de alimento y al cambiar el texto de la tarjeta */
+  @keyframes nPop{0%{transform:scale(1)}40%{transform:scale(1.09)}100%{transform:scale(1)}}
+  .nodelayer.spread .npanel .node.pop{animation:nPop .24s cubic-bezier(.3,1.4,.5,1)}
+  @keyframes nGridIn{from{opacity:0;transform:translateX(var(--dx,18px))}to{opacity:1;transform:none}}
+  .ngrid.swap{animation:nGridIn .24s cubic-bezier(.2,.9,.3,1)}
+  @keyframes nTxt{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .ncard .chg,.nparts small.chg{animation:nTxt .22s ease-out}
   .nparts button.done{opacity:1}
   .nparts button.on{opacity:1;background:var(--bg);color:var(--ink)}
   .nhint{align-self:flex-start;font-size:.8rem;font-weight:800;color:var(--ink);background:var(--bg);border-radius:999px;padding:.2rem .65rem}
@@ -1800,11 +1808,15 @@
   }
   // Paquetes: pasa al alimento i (sus aderezos aparecen en la cuadrícula).
   function packGo(i){
-    var it=BASE[top.base]; if(!it || !it.parts || i<0 || i>=it.parts.length) return;
+    var it=BASE[top.base]; if(!it || !it.parts || i<0 || i>=it.parts.length || i===top.part) return;
+    var fwd=i>top.part;
     top.part=i; top.tops=top.packs[i];
     var grid=$("nGrid"); grid.innerHTML=""; fillGrid(grid, it);
+    grid.style.setProperty("--dx", (fwd ? 18 : -18)+"px");
+    grid.classList.remove("swap"); void grid.offsetWidth; grid.classList.add("swap");
     grid.querySelectorAll(".node").forEach(function(b){ b.style.transitionDelay="0ms"; });
     drawNodes();
+    ["span","em"].forEach(function(t){ var e=$("nCenter").querySelector(t); if(e) e.classList.add("chg"); });
     var panel=grid.parentNode, dockH=$("dock").classList.contains("hidden") ? 0 : $("dock").offsetHeight;
     if(panel._r) placePanel(panel, panel._r, innerHeight, dockH);
   }
@@ -1816,6 +1828,7 @@
       b.innerHTML="<span class='nt'></span><span class='nc'></span>";
       b.querySelector(".nt").textContent=t;
       b.onclick=function(){
+        b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
         // Aderezos: cada uno se marca o desmarca; se agregan los que quieras y luego tocas la tarjeta.
         if(it.sauces){ var k=top.tops.indexOf(t); if(k>=0) top.tops.splice(k,1); else top.tops.push(t); drawNodes(); return; }
         top.tops.push(t);
@@ -1876,7 +1889,8 @@
         var i=Number(tb.dataset.part), k=top.packs[i].length;
         tb.classList.toggle("on", i===top.part);
         tb.classList.toggle("done", i!==top.part && (k>0 || i<top.part));
-        tb.querySelector("small").textContent = k ? top.packs[i].join(", ") : (i<top.part ? "Sin aderezo" : "");
+        var sm=tb.querySelector("small"), tx = k ? top.packs[i].join(", ") : (i<top.part ? "Sin aderezo" : "");
+        if(sm.textContent!==tx){ sm.textContent=tx; sm.classList.remove("chg"); void sm.offsetWidth; sm.classList.add("chg"); }
       });
     }
     $("nExtra").classList.add("hidden");
