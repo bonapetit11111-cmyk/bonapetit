@@ -3632,6 +3632,8 @@
   // del programa Codigo.gs). En la misma respuesta recibe lo que cambiaron los otros teléfonos desde la última vez.
   // Cada cosa lleva su hora de cambio (_u): gana la más reciente; lo borrado se queda borrado.
   var GS_BATCH=300, GS_POLL=10000;
+  // Dentro de Claude (el artifact) la página no puede conectarse a otros sitios: ahí es la versión de prueba.
+  var IN_FRAME=(function(){ try{ return window.self!==window.top; }catch(e){ return true; } })();
   var GS_URL_RE=/^https:\/\/script\.google\.com\/(a\/[^\/\s]+\/)?macros\/s\/[\w-]+\/exec\/?$/;
   var PAY_TXT={efectivo:"Efectivo", transferencia:"Transferencia", combinado:"Combinado"};
   function hhmm(t){ if(!t) return ""; var d=new Date(t); return isNaN(d) ? "" : String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
@@ -3841,6 +3843,11 @@
   var GS_ICO="<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='3' width='16' height='18' rx='2'/><path d='M4 9h16M4 15h16M10 9v12'/></svg>";
   function gsRender(){
     var el=$("gsCard"); if(!el) return;
+    if(IN_FRAME && !GS.on){
+      el.innerHTML="<div class='gsh'>"+GS_ICO+"Google Sheets</div>"+
+        "<p class='sub' style='margin-bottom:0'>Esta es la versión de prueba dentro de Claude: aquí no se conecta con tu hoja y lo que registres no llega a tus teléfonos. Tus ventas reales están en la app instalada.</p>";
+      return;
+    }
     if(!GS.on){
       el.innerHTML="<div class='gsh'>"+GS_ICO+"Google Sheets</div>"+
         "<p class='sub'>Conecta tu hoja de Google para tener las mismas ventas en todos tus teléfonos.</p>"+
@@ -3927,7 +3934,7 @@
 
 // Instalación como app (GitHub Pages): registra el service worker si el navegador lo permite.
 try{
-  if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){
+  if(!IN_FRAME && "serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){
     window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
   }
 }catch(e){}
