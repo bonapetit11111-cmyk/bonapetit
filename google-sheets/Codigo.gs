@@ -1,5 +1,5 @@
 /**
- * Bon Appétit · Ventas y Caja — conexión con Google Sheets (versión 1)
+ * Bon Appétit · Ventas y Caja — conexión con Google Sheets (versión 2)
  *
  * Qué hacer (una sola vez):
  *  1. Cambia la CLAVE de abajo por una palabra secreta tuya, sin espacios
@@ -9,13 +9,17 @@
  *     Ejecutar como: Yo. Quién tiene acceso: Cualquier usuario. → Implementar.
  *  4. Copia la "URL de la aplicación web": es la que pondrás en la app.
  *
+ * Para ACTUALIZAR este código (si ya lo tenías): pega el nuevo, vuelve a poner tu CLAVE, guarda y ve a
+ *     Implementar → Administrar implementaciones → ✏️ Editar → Versión: Nueva versión → Implementar.
+ *     Así la URL sigue siendo la misma y no hay que tocar los teléfonos.
+ *
  * Esta hoja es para VER y sumar tus ventas. Los cambios se hacen en la app:
  * si escribes en una celda, la app no se entera y puede volver a escribir encima.
  * No cambies los nombres de las pestañas ni borres columnas.
  */
 const CLAVE = "cambia-esta-clave";
 
-const VERSION = 1;
+const VERSION = 2;
 const LIMITE = 1000; // registros por respuesta
 const SIN_CLAVE = "cambia-esta-clave";
 
@@ -89,7 +93,8 @@ function doPost(e) {
 
   // Consulta rápida: si no hay nada nuevo, contesta sin abrir la hoja.
   const ep0 = props.getProperty("epoca"), rev0 = Number(props.getProperty("rev")) || 0;
-  if (!hayPush && ep0 && q.epoca === ep0 && Number(q.since) === rev0) {
+  // (Después de actualizar este código, la primera vez sí abre la hoja para revisarla.)
+  if (!hayPush && ep0 && q.epoca === ep0 && Number(q.since) === rev0 && props.getProperty("version") === String(VERSION)) {
     return salida_({ ok: true, v: VERSION, epoca: ep0, rev: rev0, more: false, s: [], m: [], cap: [], co: [], cfg: null });
   }
 
@@ -108,6 +113,7 @@ function doPost(e) {
     aplicarCaja_(push.cap, push.co, ctx);
     aplicarConfig_(push.cfg, ctx);
     const res = leer_(since, ctx);
+    if (props.getProperty("version") !== String(VERSION)) props.setProperty("version", String(VERSION));
     res.ok = true; res.v = VERSION; res.epoca = epoca;
     return salida_(res);
   } catch (err) {
@@ -192,11 +198,49 @@ function aplicar_(tipo, lista, ctx) {
   }
 }
 
-function leerCaja_() {
+// La clave del día ("AAAA-MM-DD"). Google Sheets a veces convierte ese texto en fecha por su cuenta:
+// aquí se regresa a texto para poder encontrar la fila.
+function claveDia_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, SpreadsheetApp.getActive().getSpreadsheetTimeZone(), "yyyy-MM-dd");
+  return String(v === null || v === undefined ? "" : v).trim();
+}
+
+// Escribe filas de Caja dejando la columna del día como texto (para que Sheets no la cambie).
+function escribirCaja_(sh, desde, filas) {
+  if (!filas.length) return;
+  asegurarFilas_(sh, desde + filas.length - 1);
+  sh.getRange(desde, 6, filas.length, 1).setNumberFormat("@");
+  sh.getRange(desde, 1, filas.length, CAJA.cols.length).setValues(filas);
+  formatos_(sh, desde, filas.length, CAJA.dinero);
+}
+
+function leerCaja_(ctx) {
   const sh = hojaDe_(CAJA.nombre), n = Math.max(0, sh.getLastRow() - 1);
   const filas = n ? sh.getRange(2, 1, n, CAJA.cols.length).getValues() : [];
-  const idx = {};
-  filas.forEach(function (r, i) { if (r[5] !== "") idx[String(r[5])] = i; });
+  const idx = {}, repetidas = [];
+  let arreglar = false;
+  filas.forEach(function (r, i) {
+    if (r[5] === "") return;
+    const d = claveDia_(r[5]);
+    if (r[5] !== d) { r[5] = d; arreglar = true; }
+    const j = idx[d];
+    if (j === undefined) { idx[d] = i; return; }
+    // El mismo día en dos filas (por la conversión de arriba): se juntan, gana lo más reciente.
+    const a = filas[j], uc = r[7] === "" ? -1 : Number(r[7]) || 0, ucA = a[7] === "" ? -1 : Number(a[7]) || 0;
+    if (uc > ucA) { a[1] = r[1]; a[7] = r[7]; }
+    const uo = r[8] === "" ? -1 : Number(r[8]) || 0, uoA = a[8] === "" ? -1 : Number(a[8]) || 0;
+    if (uo > uoA) { a[2] = r[2]; a[3] = r[3]; a[4] = r[4]; a[8] = r[8]; a[9] = r[9]; }
+    repetidas.push(i); arreglar = true;
+  });
+  if (arreglar && ctx) {
+    // Se guarda arreglado y con un número de cambio nuevo, para que todos los teléfonos lo reciban.
+    repetidas.sort(function (a, b) { return b - a; });
+    const limpias = filas.filter(function (r, i) { return repetidas.indexOf(i) < 0; });
+    limpias.forEach(function (r) { if (r[5] !== "") { ctx.rev++; r[6] = ctx.rev; } });
+    if (limpias.length) escribirCaja_(sh, 2, limpias);
+    if (repetidas.length) sh.deleteRows(limpias.length + 2, repetidas.length);
+    return leerCaja_(null);
+  }
   return { sh: sh, filas: filas, idx: idx };
 }
 
@@ -204,7 +248,7 @@ function leerCaja_() {
 function aplicarCaja_(caps, cos, ctx) {
   caps = Array.isArray(caps) ? caps : []; cos = Array.isArray(cos) ? cos : [];
   if (!caps.length && !cos.length) return;
-  const C = leerCaja_(), filas = C.filas, cambiadas = {};
+  const C = leerCaja_(ctx), filas = C.filas, cambiadas = {};
   function filaDe(d) {
     let i = C.idx[d];
     if (i === undefined) {
@@ -234,9 +278,7 @@ function aplicarCaja_(caps, cos, ctx) {
   const ks = Object.keys(cambiadas).map(Number);
   if (!ks.length) return;
   const a = Math.min.apply(null, ks), b = Math.max.apply(null, ks);
-  asegurarFilas_(C.sh, b + 2);
-  C.sh.getRange(a + 2, 1, b - a + 1, CAJA.cols.length).setValues(filas.slice(a, b + 1));
-  formatos_(C.sh, a + 2, b - a + 1, CAJA.dinero);
+  escribirCaja_(C.sh, a + 2, filas.slice(a, b + 1));
 }
 
 function aplicarConfig_(cfg, ctx) {
@@ -265,7 +307,7 @@ function leer_(since, ctx) {
       if (conf || (rv > since && !ctx.escritos[tipo][String(r[0])])) cand.push({ rev: conf ? 0 : rv, tipo: tipo, i: i });
     });
   });
-  const C = leerCaja_();
+  const C = leerCaja_(ctx);
   C.filas.forEach(function (r, i) {
     const rv = Number(r[6]) || 0, d = String(r[5]), conf = ctx.conflictos.caja[i];
     // No devolver lo que esta misma app acaba de mandar (si todo lo del día lo mandó ella).
