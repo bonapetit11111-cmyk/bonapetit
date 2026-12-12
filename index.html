@@ -620,6 +620,9 @@
   .sitem.g-paquete{position:relative;padding-left:.7rem;--stripe:var(--amber)}
   .sitem.g-paquete::before{content:"";position:absolute;left:-.15rem;top:.3rem;bottom:.3rem;width:5px;border-radius:3px;background:var(--stripe)}
   .sitem.g-paquete .sq{color:var(--amber)}
+  .sitem.g-bebida{position:relative;padding-left:.7rem;--stripe:var(--teal)}
+  .sitem.g-bebida::before{content:"";position:absolute;left:-.15rem;top:.3rem;bottom:.3rem;width:5px;border-radius:3px;background:var(--stripe)}
+  .sitem.g-bebida .sq{color:var(--teal)}
   /* ---------- Animaciones ---------- */
   .overlay.open{animation:fadeIn .2s ease-out}
   .overlay.open .sheet{animation:sheetUp .28s cubic-bezier(.2,.9,.3,1)}
@@ -848,6 +851,14 @@
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background-color .2s,color .2s}
   .mseg button[aria-pressed="true"]{background:var(--blue);color:#fff}
   .mseg button[data-hp="1"][aria-pressed="true"]{background:var(--amber);color:#2a1a05}
+  .mseg button[data-hp="2"][aria-pressed="true"]{background:var(--teal);color:#fff}
+  @media (prefers-color-scheme: dark){.mseg button[data-hp="2"][aria-pressed="true"]{color:#06201d}}
+  /* Tres páginas: letra un poco más chica para que quepan los tres nombres */
+  .menu .mseg{gap:.1rem;padding:.2rem .15rem}
+  .menu .mseg button{flex:1 1 auto;font-size:.8rem;padding-left:.3rem;padding-right:.3rem;text-overflow:clip}
+  @media (max-width:380px){.menu .mseg button{font-size:.74rem;padding-left:.2rem;padding-right:.2rem;letter-spacing:-.01em}}
+  .salado .tile.drink .mprice{color:var(--teal)}
+  .tile.drink .mnote:empty{display:none}
   .hswipe{display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;
     scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;transition:height .25s ease;gap:.5rem}
   .hswipe::-webkit-scrollbar{display:none}
@@ -1629,7 +1640,11 @@
         {id:"p6", name:"Paquete 6", price:100, note:"Papas a la francesa + Nuggets (5 pz)", short:"Papas + Nuggets 5", pack:true, sauces:"paquete", parts:[{label:"Papas", sauces:"papas"}, {label:"Nuggets", sauces:"alitas"}]},
         {id:"p7", name:"Paquete 7", price:140, note:"Alitas (8 pz) + Dedos de queso (5 pz)", short:"Alitas 8 + Dedos de queso 5", pack:true, sauces:"paquete", parts:[{label:"Alitas", sauces:"alitas"}, {label:"Dedos de queso", sauces:"alitas"}]},
         {id:"p8", name:"Paquete 8", price:140, note:"Alitas (8 pz) + Boneless (5 pz)", short:"Alitas 8 + Boneless 5", pack:true, sauces:"paquete", parts:[{label:"Alitas", sauces:"alitas"}, {label:"Boneless", sauces:"alitas"}]},
-        {id:"p9", name:"Paquete 9", price:140, note:"Alitas (8 pz) + Nuggets (5 pz)", short:"Alitas 8 + Nuggets 5", pack:true, sauces:"paquete", parts:[{label:"Alitas", sauces:"alitas"}, {label:"Nuggets", sauces:"alitas"}]}]}
+        {id:"p9", name:"Paquete 9", price:140, note:"Alitas (8 pz) + Nuggets (5 pz)", short:"Alitas 8 + Nuggets 5", pack:true, sauces:"paquete", parts:[{label:"Alitas", sauces:"alitas"}, {label:"Nuggets", sauces:"alitas"}]}]},
+      // Bebidas: se agregan con un toque, sin aderezos. En el reparto cuentan del lado salado.
+      {title:"Bebidas", items:[
+        {id:"boing", name:"Jugo Boing", price:20, note:"", drink:true},
+        {id:"mexicola", name:"Mexicola", price:15, note:"", drink:true}]}
     ]
   };
   state.fruit="fresa";
@@ -1679,6 +1694,7 @@
   function tintClass(baseId, fruit, name){
     var it=BASE[baseId]; if(!it) return "";
     if(it.pack) return " g-paquete";
+    if(it.drink) return " g-bebida";
     if(it.group==="salado") return " g-salado";
     if(!fruit && name){ if(name.indexOf("Mitad fresa, mitad durazno")>=0) fruit="mixta"; else if(name.indexOf(" · Durazno")>=0) fruit="durazno"; }
     return " g-"+(fruit==="durazno" ? "durazno" : fruit==="mixta" ? "mixta" : "fresa");
@@ -1977,7 +1993,7 @@
   $("topNone").onclick=function(){ commitTops([]); };
 
   function menuRow(it){
-    var wrap=document.createElement("div"); wrap.className="tile"+(it.pack ? " pack" : "");
+    var wrap=document.createElement("div"); wrap.className="tile"+(it.pack ? " pack" : "")+(it.drink ? " drink" : "");
     var b=document.createElement("button"); b.type="button"; b.className="mitem";
     b.setAttribute("data-pid", it.id);
     b.innerHTML="<span class='mname'></span><span class='mnote'></span><span class='mprice'></span><span class='mbadge' aria-hidden='true'></span>";
@@ -2004,16 +2020,16 @@
       } else {
         // Salado: dos páginas que se deslizan de lado — "Menú salado" y "Paquetes".
         var seg=document.createElement("div"); seg.className="mseg";
-        seg.innerHTML="<button type='button' data-hp='0'>Salado</button><button type='button' data-hp='1'>Paquetes</button>";
+        seg.innerHTML="<button type='button' data-hp='0'>Salado</button><button type='button' data-hp='1'>Paquetes</button><button type='button' data-hp='2'>Bebidas</button>";
         col.appendChild(seg);
         var sw=document.createElement("div"); sw.className="hswipe"; sw.id="hswipe";
-        pages=[document.createElement("div"), document.createElement("div")];
+        pages=[document.createElement("div"), document.createElement("div"), document.createElement("div")];
         pages.forEach(function(pg){ pg.className="hpage"; sw.appendChild(pg); });
         col.appendChild(sw);
       }
       MENU[g].forEach(function(sec){
-        var target = pages ? (sec.title==="Paquetes" ? pages[1] : pages[0]) : col;
-        if(pages && sec.title==="Paquetes"){ (sec.items||[]).forEach(function(it){ target.appendChild(menuRow(it)); }); return; }
+        var target = pages ? (sec.title==="Paquetes" ? pages[1] : sec.title==="Bebidas" ? pages[2] : pages[0]) : col;
+        if(pages && (sec.title==="Paquetes" || sec.title==="Bebidas")){ (sec.items||[]).forEach(function(it){ target.appendChild(menuRow(it)); }); return; }
         var card=document.createElement("div"); card.className="mcard";
         if(sec.foot && !sec.items){ card.classList.add("mnotebox"); card.textContent=sec.foot; target.appendChild(card); return; }
         if(sec.title){ var h=document.createElement("h4"); h.textContent=sec.title; card.appendChild(h); }
@@ -2710,7 +2726,7 @@
     [["dulce","Menú dulce"],["salado","Menú salado"]].forEach(function(sec){
       var list=parts[sec[0]], q=0, a=0;
       list.forEach(function(g){ q+=g.qty; a+=g.amt; });
-      var h=document.createElement("div"); h.className="bmhead "+sec[0]; h.textContent=sec[1]+(sec[0]==="salado" ? " (incluye paquetes)" : "");
+      var h=document.createElement("div"); h.className="bmhead "+sec[0]; h.textContent=sec[1]+(sec[0]==="salado" ? " (incluye paquetes y bebidas)" : "");
       box.appendChild(h);
       if(!list.length){ var e=document.createElement("div"); e.className="bmempty"; e.textContent="Sin ventas de este menú."; box.appendChild(e); }
       bpRows(box, list, maxQ);
@@ -2721,7 +2737,7 @@
   /* ---------- Menú (dulce o salado) de cada producto vendido ---------- */
   function itemSide(x){
     var it=BASE[x.productId]; if(it) return it.group;
-    return /alita|papa|salchi|nugget|boneless|dedos|paquete/i.test(x.name||"") ? "salado" : "dulce";
+    return /alita|papa|salchi|nugget|boneless|dedos|paquete|boing|mexicola/i.test(x.name||"") ? "salado" : "dulce";
   }
   function renderSales(){
     var sales=daySales();
