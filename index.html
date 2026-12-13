@@ -231,6 +231,8 @@
   .dockclear:active{transform:scale(.92)}
   .dockclear:focus-visible{outline:2px solid var(--red);outline-offset:2px}
   .toast.act{pointer-events:auto;display:flex;align-items:center;gap:.7rem}
+  /* Escondido no debe tapar nada (antes un aviso con botón seguía atrapando los toques después de irse) */
+  .toast:not(.show){pointer-events:none!important}
   /* El aviso con "Deshacer" va abajo, donde estaba la barra de cobro, para no tapar la barra de arriba */
   .toast.act{top:auto!important;bottom:calc(1rem + env(safe-area-inset-bottom,0px))!important;
     padding:.55rem .6rem .55rem 1.1rem;font-size:.95rem;white-space:nowrap}
@@ -965,6 +967,61 @@
   @keyframes payInL{from{transform:translateX(-100%)}to{transform:none}}
   @keyframes payOutL{from{transform:none}to{transform:translateX(-100%)}}
   @keyframes payOutR{from{transform:none}to{transform:translateX(100%)}}
+  /* ===== Menú compacto: cada producto en una tarjeta baja (nombre arriba; precio, cantidad y "−" abajo) para que todo quepa en una pantalla ===== */
+  .menu .mhead,.menu .mseg{height:2.4rem;margin-bottom:.45rem}
+  .tile{margin-bottom:.4rem}
+  .tile .mitem,.tile.pack .mitem{min-height:3.75rem;padding:.5rem .6rem;gap:.2rem;justify-content:center}
+  .tile .mname{font-size:1rem;line-height:1.2;padding-right:0}
+  .tile .mprice{font-size:1.2rem;line-height:1.15}
+  .tile .mnote{display:none}
+  .tile.pack .mnote,.tile.pack .mitem .mnote{display:block;font-size:.78rem;line-height:1.25}
+  .tile .mbadge{top:auto;bottom:.62rem;right:2.85rem;min-width:1.5rem;height:1.5rem;font-size:.85rem;padding:0 .35rem}
+  .tile .pminus{bottom:.3rem;right:.4rem;width:2.15rem;height:2.15rem;font-size:1.25rem}
+  .menu .mcard{padding:.45rem}
+  .fruitbar{display:grid;grid-template-columns:1fr 1fr;gap:.3rem;margin:0}
+  .fruitbar button{min-height:2.3rem;font-size:.86rem;padding:.3rem .2rem}
+  .fruitbar button[data-fruit="mixta"]{grid-column:1 / -1}
+  .msec{margin:.45rem .15rem .35rem}
+  .msec h4{font-size:.86rem;line-height:1.2}
+  @media (max-width:560px){.mcard.fruitcard h4{display:none}}
+  @media (min-width:561px){
+    .fruitbar{grid-template-columns:repeat(3,1fr)} .fruitbar button[data-fruit="mixta"]{grid-column:auto}
+    .tile .mitem,.tile.pack .mitem{min-height:4.3rem;padding:.6rem .8rem} .tile .mname{font-size:1.08rem} .tile .mprice{font-size:1.35rem}
+  }
+  /* Bebidas en la barra de Cobrar: se agregan con un toque sin cambiar de página */
+  .dockdrinks{max-width:760px;margin:0 auto .55rem;display:flex;gap:.45rem}
+  .ddrink{flex:1;min-width:0;min-height:2.35rem;border-radius:999px;border:1.5px solid var(--teal);background:var(--teal-soft);color:var(--teal);
+    font-weight:800;font-size:.9rem;display:flex;align-items:center;justify-content:center;gap:.35rem;white-space:nowrap;touch-action:manipulation;transition:transform .08s}
+  .ddrink:active{transform:scale(.96)}
+  .ddrink.on{background:var(--teal);color:#fff}
+  @media (prefers-color-scheme: dark){.ddrink.on{color:#06201d}}
+  .ddrink .ddq:empty{display:none}
+  .ddrink .ddq{background:rgba(255,255,255,.28);border-radius:999px;padding:0 .4rem;font-size:.82rem}
+  body.dock-on{padding-bottom:9.6rem}
+  body.dock-on .toast.act{bottom:calc(9.4rem + env(safe-area-inset-bottom,0px))!important}
+  /* Lista del pedido: "−" y "+" en cada renglón */
+  .dlrow .oplus{width:2.5rem;height:2.5rem;border-radius:50%;background:var(--surface);font-size:1.3rem;font-weight:800;flex:none;color:var(--pay)}
+  .dlrow .ominus,.dlrow .oplus{touch-action:manipulation}
+  .dlrow .ominus:active,.dlrow .oplus:active{transform:scale(.92)}
+  /* Aviso de cobro en dos renglones: orden y total arriba, cambio o forma de pago abajo */
+  .toast .tlines{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;text-align:left}
+  .toast .tlines small{font-size:.86rem;font-weight:700;opacity:.75}
+  .toast .tlines small.chg{font-size:.98rem;font-weight:800;opacity:1;color:#0f7a4f}
+  /* Abrir caja también desde Vender */
+  .vopen{margin-bottom:.6rem;padding:.7rem .8rem}
+  .vopen .actions{margin-top:.45rem}
+  /* Corte: "Terminar corte" siempre a la vista (se esconde mientras escribes) */
+  #corteBody .cfinish{position:sticky;bottom:calc(.8rem + env(safe-area-inset-bottom,0px));z-index:6;box-shadow:0 8px 22px rgba(0,0,0,.22)}
+  #corteBody.typing .cfinish{position:static;box-shadow:none}
+  /* Letra de este teléfono */
+  .devrow{margin-top:1rem;padding-top:.9rem;border-top:1px dashed var(--line)}
+  .devt{font-weight:800;font-size:.95rem;margin-bottom:.45rem}
+  .devchips{display:flex;gap:.35rem;flex-wrap:wrap}
+  .devchips button,.letterpick button{min-width:2.9rem;min-height:2.6rem;padding:.3rem .8rem;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-weight:800;font-size:1rem}
+  .devchips button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+  .devrow .sub{margin:.5rem 0 0}
+  .letterpick{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin:.4rem 0 .8rem}
+  .letterpick button{min-height:3.4rem;font-size:1.4rem}
 </style>
 </head>
 <body>
@@ -994,6 +1051,7 @@
     </div>
 
     <div id="vsub-pedido">
+      <div class="card opencard vopen hidden" id="vOpen"></div>
       <div id="menuBox"></div>
     </div>
 
@@ -1071,6 +1129,7 @@
 
 <div class="dock hidden" id="dock">
   <div class="docklist hidden" id="dockList"></div>
+  <div class="dockdrinks" id="dockDrinks" role="group" aria-label="Agregar bebida"></div>
   <div class="dockin">
     <button type="button" class="dockclear" id="dockClear" aria-label="Vaciar pedido" title="Vaciar pedido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>
     <button type="button" class="dockinfo" id="dockToggle" aria-expanded="false" aria-controls="dockList">
@@ -1290,6 +1349,11 @@
   try{ var gsC=JSON.parse(localStorage.getItem(GS_CFG_KEY)||"null"); if(gsC && gsC.url && gsC.k){ GS.on=true; GS.url=gsC.url; GS.k=gsC.k; } }catch(e){}
   try{ var gsS=JSON.parse(localStorage.getItem(GS_KEY)||"null"); if(gsS && GS.on){ GS.epoca=gsS.epoca||null; GS.since=Number(gsS.since)||0; GS.out=gsS.out||{}; GS.full=!!gsS.full; GS.last=Number(gsS.last)||0; } }catch(e){}
   function gsMark(key){ if(GS && GS.on) GS.out[key]=1; }
+  // Letra de este teléfono (A, B, C, D): numera sus órdenes con ella para que dos teléfonos no repitan número.
+  // Se guarda solo en este teléfono (no viaja a la hoja ni al respaldo).
+  var DEV_KEY="fresasConCremaHTML.device", DEV={letter:"", asked:false};
+  try{ var dvS=JSON.parse(localStorage.getItem(DEV_KEY)||"null"); if(dvS){ DEV.letter=/^[A-D]$/.test(dvS.letter||"") ? dvS.letter : ""; DEV.asked=!!dvS.asked; } }catch(e){}
+  function devSave(){ try{ localStorage.setItem(DEV_KEY, JSON.stringify(DEV)); }catch(e){} }
   function gsPersist(){ if(!GS || !GS.on) return; try{ localStorage.setItem(GS_KEY, JSON.stringify({epoca:GS.epoca, since:GS.since, out:GS.out, full:GS.full, last:GS.last})); }catch(e){} }
   var SEEN = {};
   function canon(v){
@@ -1368,8 +1432,16 @@
     el.classList.add("out");
     el._hideT=setTimeout(function(){ el.classList.add("hidden"); el.classList.remove("out"); }, 200);
   }
-  function toast(msg, kind, action){
-    var t=$("toast"); clearTimeout(t._hideT); t.classList.remove("hiding"); t.textContent=msg;
+  // msg puede traer dos renglones separados por "\n" (el segundo va más chico; si empieza con "Cambio " va en verde).
+  var toastSeq=0;
+  function toast(msg, kind, action, ms){
+    var t=$("toast"); clearTimeout(t._hideT); t.classList.remove("hiding"); t.textContent="";
+    var lines=String(msg).split("\n");
+    if(lines.length>1){
+      var tl=document.createElement("span"); tl.className="tlines";
+      lines.forEach(function(ln,i){ var e=document.createElement(i ? "small" : "b"); if(i && ln.indexOf("Cambio ")===0) e.className="chg"; e.textContent=ln; tl.appendChild(e); });
+      t.appendChild(tl);
+    } else t.textContent=msg;
     t.classList.toggle("act", !!action);
     if(action){
       var ab=document.createElement("button"); ab.type="button"; ab.className="tact"; ab.textContent=action.label;
@@ -1381,8 +1453,16 @@
     t.classList.add("show");
     clearTimeout(toastTimer); toastTimer=setTimeout(function(){
       t.classList.add("hiding");
-      t._hideT=setTimeout(function(){ t.classList.remove("show","hiding"); }, 260);
-    }, action ? 5000 : (kind==="ok"||kind==="void") ? 1800 : 2600);
+      t._hideT=setTimeout(function(){ t.classList.remove("show","hiding","act"); }, 260);
+    }, ms || (action ? 5000 : (kind==="ok"||kind==="void") ? 1800 : 2600));
+    return ++toastSeq;
+  }
+  // Quita el aviso (solo si sigue siendo el mismo que se pidió quitar).
+  function hideToast(id){
+    if(id && id!==toastSeq) return;
+    var t=$("toast"); if(!t.classList.contains("show")) return;
+    clearTimeout(toastTimer); t.classList.add("hiding");
+    clearTimeout(t._hideT); t._hideT=setTimeout(function(){ t.classList.remove("show","hiding","act"); }, 260);
   }
 
   /* ---------- Modal ---------- */
@@ -1651,8 +1731,8 @@
         {id:"p9", name:"Paquete 9", price:140, note:"Alitas (8 pz) + Nuggets (5 pz)", short:"Alitas 8 + Nuggets 5", pack:true, sauces:"paquete", parts:[{label:"Alitas", sauces:"alitas"}, {label:"Nuggets", sauces:"alitas"}]}]},
       // Bebidas: se agregan con un toque, sin aderezos. En el reparto cuentan del lado salado.
       {title:"Bebidas", items:[
-        {id:"boing", name:"Jugo Boing", price:20, note:"", drink:true},
-        {id:"mexicola", name:"Mexicola", price:15, note:"", drink:true}]}
+        {id:"boing", name:"Jugo Boing", price:20, note:"", drink:true, chip:"Boing"},
+        {id:"mexicola", name:"Mexicola", price:15, note:"", drink:true, chip:"Mexicola"}]}
     ]
   };
   state.fruit="fresa";
@@ -1712,8 +1792,9 @@
   function qtyBase(baseId){
     var n=0; cartList().forEach(function(v){ if(v.base===baseId) n+=state.cart[v.key]; }); return n;
   }
-  function addLine(key){ state.cart[key]=(state.cart[key]||0)+1; state.order.push(key); renderOrder(); }
+  function addLine(key){ dropSaleUndo(); state.cart[key]=(state.cart[key]||0)+1; state.order.push(key); renderOrder(); }
   function addOne(baseId){
+    dropSaleUndo();
     var it=BASE[baseId];
     if(it.tops || it.sauces) openTops(baseId);
     else addLine(lineFor(baseId, it.fruit ? state.fruit : "", []));
@@ -2007,7 +2088,7 @@
     b.innerHTML="<span class='mname'></span><span class='mnote'></span><span class='mprice'></span><span class='mbadge' aria-hidden='true'></span>";
     b.querySelector(".mname").textContent=it.name;
     b.querySelector(".mprice").textContent="$"+it.price;
-    b.querySelector(".mnote").textContent=it.note;
+    b.querySelector(".mnote").textContent = it.pack && it.short ? it.short : it.note;
     b.onclick=function(){ addOne(it.id); };
     var m=document.createElement("button"); m.type="button"; m.className="pminus hidden"; m.textContent="−";
     m.setAttribute("aria-label","Quitar uno de "+it.name);
@@ -2040,8 +2121,9 @@
         if(pages && (sec.title==="Paquetes" || sec.title==="Bebidas")){ (sec.items||[]).forEach(function(it){ target.appendChild(menuRow(it)); }); return; }
         var card=document.createElement("div"); card.className="mcard";
         if(sec.foot && !sec.items){ card.classList.add("mnotebox"); card.textContent=sec.foot; target.appendChild(card); return; }
-        if(sec.title){ var h=document.createElement("h4"); h.textContent=sec.title; card.appendChild(h); }
+        if(sec.title){ var h=document.createElement("h4"); h.textContent=sec.title.replace(/vaso (\d+) oz/,"vaso\u00a0$1\u00a0oz"); card.appendChild(h); }
         if(sec.fruitBar){
+          card.classList.add("fruitcard");
           var bar=document.createElement("div"); bar.className="fruitbar";
           FRUITS.forEach(function(f){
             var bt=document.createElement("button"); bt.type="button"; bt.textContent=f.chip;
@@ -2405,7 +2487,29 @@
       var dt=$("dockTotal"); dt.classList.remove("tick"); void dt.offsetWidth; dt.classList.add("tick");
     }
     if(!on) state.listOpen=false;
+    drawDockDrinks();
     drawDockList();
+  }
+  // Bebidas a un toque desde la barra de Cobrar (sin cambiar a la página de Bebidas).
+  function drawDockDrinks(){
+    var box=$("dockDrinks"); if(!box) return;
+    if(!box.children.length){
+      MENU.salado.forEach(function(sec){ (sec.items||[]).forEach(function(it){
+        if(!it.drink) return;
+        var b=document.createElement("button"); b.type="button"; b.className="ddrink"; b.setAttribute("data-drink", it.id);
+        b.innerHTML="<span class='ddn'></span><span class='ddq'></span>";
+        b.onclick=function(){ addOne(it.id); };
+        box.appendChild(b);
+      }); });
+    }
+    box.querySelectorAll(".ddrink").forEach(function(b){
+      var it=BASE[b.getAttribute("data-drink")]; if(!it) return;
+      var q=qtyBase(it.id);
+      b.querySelector(".ddn").textContent="+ "+(it.chip||it.name)+" "+m0(it.price);
+      b.querySelector(".ddq").textContent = q ? "×"+q : "";
+      b.classList.toggle("on", q>0);
+      b.setAttribute("aria-label", "Agregar "+it.name+", "+m0(it.price)+(q ? ". En el pedido: "+q : ""));
+    });
   }
   // Lista desplegable del pedido: se abre al tocar el total.
   state.listOpen=false;
@@ -2420,7 +2524,7 @@
     cartList().forEach(function(v){
       var q=state.cart[v.key];
       var row=document.createElement("div"); row.className="sitem dlrow"+tintClass(v.base, v.fruit, v.name);
-      row.innerHTML="<span class='sq'></span><span class='sn'></span><span class='sp'></span><button type='button' class='ominus'>−</button>";
+      row.innerHTML="<span class='sq'></span><span class='sn'></span><span class='sp'></span><button type='button' class='ominus'>−</button><button type='button' class='oplus'>+</button>";
       row.querySelector(".sq").textContent=q+"×";
       row.querySelector(".sn").textContent=v.name;
       row.querySelector(".sp").textContent=money(q*v.price);
@@ -2430,6 +2534,9 @@
         state.cart[v.key]--; if(state.cart[v.key]<=0) delete state.cart[v.key];
         renderOrder();
       };
+      // "+": otro igual (mismos toppings o aderezos), sin volver a elegirlos.
+      var pb=row.querySelector(".oplus"); pb.setAttribute("aria-label","Agregar otro igual: "+v.name);
+      pb.onclick=function(){ addLine(v.key); };
       box.appendChild(row);
     });
   }
@@ -2591,8 +2698,9 @@
   });
   function doCharge(){
     var t=cartTotal(); if(t<=0) return;
+    var recv=NaN, mr=NaN;
     if(state.pay==="efectivo"){
-      var recv=parseFloat($("cashReceived").value);
+      recv=parseFloat($("cashReceived").value);
       if(!isNaN(recv) && recv < t){ toast("El efectivo recibido es menor que el total."); return; }
     }
     var cashPart=0, transPart=0;
@@ -2601,7 +2709,7 @@
       if(isNaN(mv)||mv<=0||mv>=t){ toast("Escribe la parte en "+(state.mixMode==="trans"?"transferencia":"efectivo")+" (menor que el total)."); $("mixCash").focus(); return; }
       cashPart = state.mixMode==="trans" ? t-mv : mv;
       transPart=t-cashPart;
-      var mr=parseFloat($("mixRecv").value);
+      mr=parseFloat($("mixRecv").value);
       if(!isNaN(mr) && mr<cashPart){ toast("El efectivo recibido es menor que la parte en efectivo."); return; }
     }
     var items=[];
@@ -2609,14 +2717,64 @@
     var sale={ id:uid(), date:state.day, items:items, total:t, method:state.pay, voided:false };
     if(state.pay==="combinado"){ sale.cashPart=cashPart; sale.transPart=transPart; }
     sale.time = Date.now();
-    sale.orderNo = nextOrderNo(state.day);
+    // Cada teléfono numera con su letra (si tiene): A-1, A-2… y B-1, B-2… nunca chocan.
+    var L=DEV.letter||"";
+    sale.orderNo = nextOrderNo(state.day, L);
+    if(L) sale.orderL=L;
     data.sales.push(sale);
     data.movements.push({ id:uid(), date:state.day, type:"entrada",
-      concept:"Orden #"+sale.orderNo, category:null, amount:t, saleId:sale.id, time:sale.time });
+      concept:"Orden "+ordTag(sale), category:null, amount:t, saleId:sale.id, time:sale.time });
+    // Cómo estaba todo antes de confirmar, por si se toca "Deshacer".
+    var snap={cart:JSON.parse(JSON.stringify(state.cart)), order:state.order.slice(), pay:state.pay, mixMode:state.mixMode,
+              recv:$("cashReceived").value, mixCash:$("mixCash").value, mixRecv:$("mixRecv").value};
+    var change = state.pay==="efectivo" ? (isNaN(recv) ? 0 : recv-t) : state.pay==="combinado" ? (isNaN(mr) ? 0 : mr-cashPart) : 0;
     clearCart(); $("cashReceived").value=""; $("mixCash").value=""; $("mixRecv").value=""; closePay();
     save(); renderAll();
-    toast("Orden #"+orderNo(sale)+" · "+money(t), "ok");
+    // Listo para el siguiente cliente: el menú vuelve arriba.
+    window.scrollTo({top:0, behavior: REDUCED_MOTION ? "auto" : "smooth"});
+    showSaleToast(sale, r2(change), snap);
   };
+  var REDUCED_MOTION=!!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  // Aviso del cobro: número de orden, total y el cambio que hay que dar. Con "Deshacer" unos segundos.
+  var saleUndo=null;
+  function showSaleToast(sale, change, snap, note){
+    var head="Orden "+ordTag(sale)+" · "+m0(sale.total)+(note ? " · "+note : "");
+    var sub = change>0 ? "Cambio "+m0(change)
+      : sale.method==="combinado" ? "Efectivo "+m0(sale.cashPart)+" + transf. "+m0(sale.transPart) : methodLabel(sale.method);
+    var tid=toast(head+"\n"+sub, "ok", {label:"Deshacer", fn:function(){ saleUndo=null; undoSale(sale.id, snap); }}, 6000);
+    saleUndo={id:sale.id, snap:snap, change:change, tid:tid};
+  }
+  function dropSaleUndo(){ if(saleUndo){ hideToast(saleUndo.tid); saleUndo=null; } }
+  // Deshacer el cobro: la orden se borra (también de la hoja y de los otros teléfonos), su número queda libre
+  // y la hoja de cobro vuelve a abrirse con el mismo pedido y la misma forma de pago, para corregir y cobrar.
+  function undoSale(id, snap){
+    var cur=data.sales.find(function(x){ return x.id===id; });
+    if(!cur || cur.voided){ toast("Esa orden ya no se puede deshacer; revísala en Ventas de hoy."); return; }
+    if(state.order.length){ toast("Primero termina o vacía el pedido que estás armando."); return; }
+    var now=Date.now();
+    data.tomb[cur.id]={d:cur.date, u:now, k:"s"}; delete SEEN["s:"+cur.id];
+    if(CLOUD_SYNC) markDirty(cur.date); gsMark("s:"+cur.id); markLocal(cur.date);
+    data.sales=data.sales.filter(function(x){ return x!==cur; });
+    dropMovements(function(m){ return m.saleId===cur.id; });
+    if(state.day!==cur.date){ state.day=cur.date; }
+    state.dayOk=cur.date;
+    save();
+    state.cart=snap.cart; state.order=snap.order;
+    renderAll();
+    openPay();
+    restorePay(snap);
+  }
+  function restorePay(snap){
+    if(!$("payOverlay").classList.contains("open")) return;
+    if(snap.pay!=="efectivo"){
+      state.pay=snap.pay;
+      document.querySelectorAll("#payRow .pay").forEach(function(x){ x.setAttribute("aria-pressed", String(x.getAttribute("data-pay")===snap.pay)); });
+    }
+    if(snap.pay==="combinado"){ setMixMode(snap.mixMode||"cash"); $("mixCash").value=snap.mixCash||""; updateMix(); $("mixRecv").value=snap.mixRecv||""; }
+    else if(snap.pay==="efectivo") $("cashReceived").value=snap.recv||"";
+    updateChange();
+    lockPayHeight();
+  }
 
   /* ---------- Ventas de hoy ---------- */
   function saleDetail(s){
@@ -2624,9 +2782,13 @@
   }
   // Número de orden por día: 1, 2, 3… (las ventas viejas sin número se numeran por su orden en el día).
   // Número de orden del día: cada orden conserva el suyo; si se anula la última, su número queda libre.
-  function orderNo(s){ return s.orderNo || "?"; }
-  function nextOrderNo(date){
-    var m=0; data.sales.forEach(function(x){ if(x.date===date && !x.voided && x.orderNo>m) m=x.orderNo; }); return m+1;
+  // Con letra de teléfono: "A-3"; sin letra: "3". ordTag lo deja listo para mostrar: "A-3" o "#3".
+  function orderNo(s){ return s.orderNo ? (s.orderL ? s.orderL+"-" : "")+s.orderNo : "?"; }
+  function ordTag(s){ return (s.orderL && s.orderNo ? "" : "#")+orderNo(s); }
+  // Siguiente número del día para esa letra (cada letra lleva su propia cuenta).
+  function nextOrderNo(date, L){
+    L=L||"";
+    var m=0; data.sales.forEach(function(x){ if(x.date===date && !x.voided && (x.orderL||"")===L && x.orderNo>m) m=x.orderNo; }); return m+1;
   }
   // Una sola vez: numera las ventas guardadas (solo las vigentes, en el orden en que se cobraron).
   function migrateOrderNos(){
@@ -2767,7 +2929,7 @@
       var row=document.createElement("div"); row.className="rowline saleline";
       row.innerHTML="<div class='grow'><div class='t'></div><div class='d'></div></div>"+
         "<div class='amt in'>"+money(s.total)+"</div><button class='btn danger small'>Anular</button>";
-      row.querySelector(".t").textContent="#"+orderNo(s)+(s.time ? " · "+timeLabel(s.time) : "")+" · "+methodDetail(s);
+      row.querySelector(".t").textContent=ordTag(s)+(s.time ? " · "+timeLabel(s.time) : "")+" · "+methodDetail(s);
       var d=row.querySelector(".d"); d.className="sitems";
       s.items.forEach(function(x){
         var li=document.createElement("div"); li.className="sitem"+tintClass(x.productId, x.fruit, x.name);
@@ -2779,9 +2941,9 @@
       });
       row.querySelector("button").onclick=function(){
         confirmSheet("¿Anular esta venta?",
-          "Se anula la orden #"+orderNo(s)+" de "+money(s.total)+" ("+saleDetail(s)+") y se quita su entrada de la caja. Los totales se actualizan al momento.",
+          "Se anula la orden "+ordTag(s)+" de "+money(s.total)+" ("+saleDetail(s)+") y se quita su entrada de la caja. Los totales se actualizan al momento.",
           "Sí, anular", function(){
-            var no=orderNo(s);
+            var no=ordTag(s);
             s.voided=true;
             dropMovements(function(m){ return m.saleId===s.id; });
             save();
@@ -2789,7 +2951,7 @@
             row.style.height=row.offsetHeight+"px";
             void row.offsetHeight;
             row.classList.add("leaving");
-            setTimeout(function(){ renderAll(); toast("Orden #"+no+" anulada", "void"); }, 320);
+            setTimeout(function(){ renderAll(); toast("Orden "+no+" anulada", "void"); }, 320);
           });
       };
       list.appendChild(row);
@@ -2816,7 +2978,7 @@
   $("voidDel").onclick=function(){
     var day=voidedOf(state.day), all=voidedOf(null), rows="";
     day.forEach(function(s){
-      rows+="<div class='vl'><span>"+esc((s.orderNo ? "#"+s.orderNo+" · " : "")+saleDetail(s))+"</span><b>"+money(s.total)+"</b></div>";
+      rows+="<div class='vl'><span>"+esc((s.orderNo ? ordTag(s)+" · " : "")+saleDetail(s))+"</span><b>"+money(s.total)+"</b></div>";
     });
     openSheet("<h3>¿Eliminar las órdenes anuladas?</h3>"+
       "<p class='sub'>Se borran para siempre de este teléfono, de tus otros teléfonos y de tu hoja de Google. No cambia ningún total.</p>"+
@@ -2930,21 +3092,9 @@
       "<div class='lg eq'><span class='lk'>Debe haber llegado</span><span class='lv'>"+sm(t.expBank)+"</span></div>";
     $("capEdit").onclick=editCapital;
     // Abrir la caja: si hoy no hay capital, se anota con un toque.
-    var oc=$("openCard"), prevD=lastCapitalDay(state.day);
     var showOpen = !t.capital && !(cut.c && cut.c.done) && state.day===todayStr() && !state.openHide;
-    oc.classList.toggle("hidden", !showOpen);
-    if(showOpen){
-      oc.innerHTML="<div class='ocrow'><div class='grow'><div class='t'>Abrir caja</div><div class='d'>¿Con cuánto cambio empiezas hoy?</div></div>"+
-        "<button type='button' class='ocx' id='ocX' aria-label='Ocultar'>×</button></div><div class='actions'>"+
-        (prevD ? "<button type='button' class='btn primary small' id='ocSame' style='flex:1;width:auto'></button>" : "")+
-        "<button type='button' class='btn ghost small' id='ocOther' style='flex:1'>"+(prevD ? "Otro monto" : "Anotar capital")+"</button></div>";
-      if(prevD){
-        $("ocSame").textContent="Igual que el "+shortDate(prevD)+": "+money(data.capitals[prevD]);
-        $("ocSame").onclick=function(){ data.capitals[state.day]=data.capitals[prevD]; save(); renderAll(); toast("Caja abierta con "+money(data.capitals[state.day]), "ok"); };
-      }
-      $("ocOther").onclick=editCapital;
-      $("ocX").onclick=function(){ state.openHide=true; renderSummary(); };
-    }
+    paintOpenCard($("openCard"), showOpen, "oc");
+    paintOpenCard($("vOpen"), showOpen, "voc");
     // Estado del corte
     var c=cut.c, el=$("corteCard"), cls, title, txt, btn;
     if(c && c.done){
@@ -2965,6 +3115,23 @@
       "<button type='button' class='btn small "+(c && c.done ? "ghost" : "primary")+" cgo'>"+btn+"</button>";
     el.querySelector(".t").textContent=title;
     el.querySelector(".cgo").onclick=function(){ goCsub("corte"); };
+  }
+  // Abrir la caja con un toque: en Caja (Resumen) y arriba del menú en Vender.
+  function paintOpenCard(oc, show, p){
+    if(!oc) return;
+    oc.classList.toggle("hidden", !show);
+    if(!show){ oc.innerHTML=""; return; }
+    var prevD=lastCapitalDay(state.day);
+    oc.innerHTML="<div class='ocrow'><div class='grow'><div class='t'>Abrir caja</div><div class='d'>¿Con cuánto cambio empiezas hoy?</div></div>"+
+      "<button type='button' class='ocx' id='"+p+"X' aria-label='Ocultar'>×</button></div><div class='actions'>"+
+      (prevD ? "<button type='button' class='btn primary small' id='"+p+"Same' style='flex:1;width:auto'></button>" : "")+
+      "<button type='button' class='btn ghost small' id='"+p+"Other' style='flex:1'>"+(prevD ? "Otro monto" : "Anotar capital")+"</button></div>";
+    if(prevD){
+      $(p+"Same").textContent="Igual que el "+shortDate(prevD)+": "+money(data.capitals[prevD]);
+      $(p+"Same").onclick=function(){ data.capitals[state.day]=data.capitals[prevD]; save(); renderAll(); toast("Caja abierta con "+money(data.capitals[state.day]), "ok"); };
+    }
+    $(p+"Other").onclick=editCapital;
+    $(p+"X").onclick=function(){ state.openHide=true; renderSummary(); };
   }
   function lastCapitalDay(D){ return Object.keys(data.capitals).filter(function(d){ return d<D && data.capitals[d]>0; }).sort().pop(); }
   function editCapital(){
@@ -3177,7 +3344,7 @@
         "<div class='grow'><div class='t'></div><div class='mvmeta'></div><div class='d'></div></div>"+
         "<div class='mvright'><div class='amt "+(k==="venta" ? "in" : k==="gasto" ? "out" : "k-"+k)+"'></div></div>"+
         "<button type='button' class='mvdel'>"+TRASH+"</button>";
-      var title = isSale ? (sale ? "Orden #"+orderNo(sale) : "Venta") : (m.concept || KIND[k].tag);
+      var title = isSale ? (sale ? "Orden "+ordTag(sale) : "Venta") : (m.concept || KIND[k].tag);
       row.querySelector(".t").textContent=title;
       row.querySelector(".amt").textContent=(plus ? "+" : "−")+money(amt);
       var meta=row.querySelector(".mvmeta");
@@ -3196,7 +3363,7 @@
         e.stopPropagation();
         if(isSale){
           confirmSheet("¿Quitar esta venta?",
-            "Es la "+(sale ? "orden #"+orderNo(sale)+" de " : "venta de ")+money(sale ? sale.total : m.amount)+". Al quitarla también se anula en Vender, para que ventas y caja sigan iguales.",
+            "Es la "+(sale ? "orden "+ordTag(sale)+" de " : "venta de ")+money(sale ? sale.total : m.amount)+". Al quitarla también se anula en Vender, para que ventas y caja sigan iguales.",
             "Sí, quitar y anular", function(){
               if(sale) sale.voided=true;
               dropMovements(function(x){ return x.id===m.id; });
@@ -3295,6 +3462,11 @@
     };
     corteCalc();
   }
+  // Mientras escribes un número del corte, "Terminar corte" deja de flotar para no tapar el campo.
+  $("corteBody").addEventListener("focusin", function(e){ if(e.target.tagName==="INPUT") this.classList.add("typing"); });
+  $("corteBody").addEventListener("focusout", function(){
+    var box=this; setTimeout(function(){ var a=document.activeElement; if(!a || a.tagName!=="INPUT" || !box.contains(a)) box.classList.remove("typing"); }, 60);
+  });
   // Actualiza solo los números (sin redibujar los campos donde estás escribiendo).
   function corteCalc(){
     if(!$("cCounted")) return;
@@ -3815,7 +3987,7 @@
     var ok=!s.voided, cash=0, tr=0, t=r2(Number(s.total)||0);
     if(s.method==="combinado"){ cash=r2(Number(s.cashPart)||0); tr=r2(Number(s.transPart)||0); }
     else if(s.method==="transferencia") tr=t; else cash=t;
-    return [s.date, hhmm(s.time), s.orderNo||"", saleDetail(s), ok?t:"", PAY_TXT[s.method]||s.method||"", ok?cash:"", ok?tr:"", s.voided?"Anulada":""];
+    return [s.date, hhmm(s.time), s.orderNo ? (s.orderL ? s.orderL+"-"+s.orderNo : s.orderNo) : "", saleDetail(s), ok?t:"", PAY_TXT[s.method]||s.method||"", ok?cash:"", ok?tr:"", s.voided?"Anulada":""];
   }
   function gsMovView(m, sales){
     var k=mvKind(m), cart;
@@ -3946,8 +4118,8 @@
   // Todos los teléfonos llegan al mismo resultado, porque siguen la misma regla.
   function fixDupOrders(D, quiet){
     var sales=data.sales.filter(function(x){ return x && x.date===D && !x.voided && x.orderNo; });
-    var byNo={}, max=0, moved=[];
-    sales.forEach(function(x){ (byNo[x.orderNo]=byNo[x.orderNo]||[]).push(x); if(x.orderNo>max) max=x.orderNo; });
+    var byNo={}, max={}, moved=[];
+    sales.forEach(function(x){ var L=x.orderL||"", k=L+":"+x.orderNo; (byNo[k]=byNo[k]||[]).push(x); if(x.orderNo>(max[L]||0)) max[L]=x.orderNo; });
     var dup=[];
     Object.keys(byNo).forEach(function(n){
       var g=byNo[n]; if(g.length<2) return;
@@ -3957,15 +4129,19 @@
     if(!dup.length) return;
     dup.sort(function(a,b){ return ((a.time||0)-(b.time||0)) || (a.id<b.id ? -1 : a.id>b.id ? 1 : 0); });
     dup.forEach(function(x){
-      var old=x.orderNo; x.orderNo=++max; moved.push([old, x]);
-      data.movements.forEach(function(m){ if(m && m.saleId===x.id) m.concept="Orden #"+x.orderNo; });
+      var L=x.orderL||"", old=ordTag(x); max[L]=(max[L]||0)+1; x.orderNo=max[L]; moved.push([old, x]);
+      data.movements.forEach(function(m){ if(m && m.saleId===x.id) m.concept="Orden "+ordTag(x); });
     });
     stampDay(D, Date.now()); markLocal(D);
     if(quiet) return true;
+    // Si la que cambió es la que este teléfono acaba de cobrar, su aviso (con Deshacer) muestra el número nuevo.
+    var su=saleUndo, mine=su && moved.filter(function(m){ return m[1].id===su.id; })[0];
+    if(mine && su.tid===toastSeq && $("toast").classList.contains("show")){ showSaleToast(mine[1], su.change, su.snap, "antes "+mine[0]); return true; }
     var x=moved[0];
     toast(moved.length===1
-      ? "Dos teléfonos cobraron al mismo tiempo: la orden #"+x[0]+(x[1].time ? " de las "+timeLabel(x[1].time) : "")+" ahora es #"+x[1].orderNo+"."
+      ? "Dos teléfonos cobraron al mismo tiempo: la orden "+x[0]+(x[1].time ? " de las "+timeLabel(x[1].time) : "")+" ahora es "+ordTag(x[1])+"."
       : "Dos teléfonos cobraron al mismo tiempo: "+moved.length+" órdenes cambiaron de número.");
+    return true;
   }
   // Al abrir: arregla números repetidos que hayan quedado de antes.
   (function(){
@@ -4047,11 +4223,36 @@
   }
   /* ---- Tarjeta "Google Sheets" en Caja ---- */
   var GS_ICO="<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='3' width='16' height='18' rx='2'/><path d='M4 9h16M4 15h16M10 9v12'/></svg>";
+  function devRow(){
+    return "<div class='devrow'><div class='devt'>Letra de este teléfono</div><div class='devchips' role='group' aria-label='Letra de este teléfono'>"+
+      ["","A","B","C","D"].map(function(L){ return "<button type='button' data-dev='"+L+"' aria-pressed='"+(DEV.letter===L)+"'>"+(L||"Sin letra")+"</button>"; }).join("")+
+      "</div><p class='sub'>"+(DEV.letter ? "Las órdenes de este teléfono son "+DEV.letter+"-1, "+DEV.letter+"-2, "+DEV.letter+"-3… Usa otra letra en cada teléfono."
+        : "Con una letra distinta en cada teléfono (A-1, A-2… y B-1, B-2…), dos teléfonos nunca repiten un número de orden.")+"</p></div>";
+  }
+  function bindDevRow(el){ el.querySelectorAll("[data-dev]").forEach(function(b){ b.onclick=function(){ setDevLetter(b.getAttribute("data-dev")); }; }); }
+  function setDevLetter(L){
+    DEV.letter=L; DEV.asked=true; devSave(); gsRender();
+    toast(L ? "Este teléfono numera "+L+"-1, "+L+"-2, "+L+"-3…" : "Este teléfono numera sin letra: 1, 2, 3…");
+  }
+  // Una sola vez, en un teléfono ya conectado a la hoja: pregunta qué letra usa.
+  function maybeAskLetter(){
+    if(!GS.on || IN_FRAME || DEV.asked || DEV.letter || LOCAL.loading) return;
+    if(document.querySelector(".overlay.open") || nodesActive() || state.order.length){ setTimeout(maybeAskLetter, 5000); return; }
+    DEV.asked=true; devSave();
+    openSheet("<h3>¿Qué letra le pones a este teléfono?</h3>"+
+      "<p class='sub'>Cada teléfono numera sus órdenes con su letra: A-1, A-2… en uno y B-1, B-2… en otro. Así nunca se repite un número aunque cobren al mismo tiempo. Pon una letra distinta en cada teléfono.</p>"+
+      "<div class='letterpick'>"+["A","B","C","D"].map(function(L){ return "<button type='button' data-l='"+L+"'>"+L+"</button>"; }).join("")+"</div>"+
+      "<div class='actions'><button type='button' class='btn ghost' id='lpNone' style='flex:1'>Sin letra (1, 2, 3…)</button></div>"+
+      "<p class='sub' style='margin:.7rem 0 0'>Puedes cambiarla cuando quieras al final de la pantalla, en Google Sheets.</p>");
+    document.querySelectorAll("#sheet [data-l]").forEach(function(b){ b.onclick=function(){ closeSheet(); setDevLetter(b.getAttribute("data-l")); }; });
+    $("lpNone").onclick=function(){ closeSheet(); setDevLetter(""); };
+  }
   function gsRender(){
     var el=$("gsCard"); if(!el) return;
     if(IN_FRAME && !GS.on){
       el.innerHTML="<div class='gsh'>"+GS_ICO+"Google Sheets</div>"+
-        "<p class='sub' style='margin-bottom:0'>Esta es la versión de prueba dentro de Claude: aquí no se conecta con tu hoja y lo que registres no llega a tus teléfonos. Tus ventas reales están en la app instalada.</p>";
+        "<p class='sub' style='margin-bottom:0'>Esta es la versión de prueba dentro de Claude: aquí no se conecta con tu hoja y lo que registres no llega a tus teléfonos. Tus ventas reales están en la app instalada.</p>"+devRow();
+      bindDevRow(el);
       return;
     }
     if(!GS.on){
@@ -4065,7 +4266,8 @@
     el.innerHTML="<div class='gsh'>"+GS_ICO+"Google Sheets</div>"+
       "<p class='sub'>"+esc(t[0])+". "+(st==="gsclave" ? "Vuelve a conectar este teléfono con la clave correcta." : "Las ventas de este teléfono se juntan con las de tus otros teléfonos en tu hoja.")+"</p>"+
       "<div class='actions'>"+(st==="gsclave" ? "<button class='btn primary' id='gsRe'>Conectar otra vez</button>" : "<button class='btn ghost' id='gsNow'>Sincronizar ahora</button>")+
-      "<button class='btn ghost' id='gsOff'>Desconectar</button></div>";
+      "<button class='btn ghost' id='gsOff'>Desconectar</button></div>"+devRow();
+    bindDevRow(el);
     if($("gsNow")) $("gsNow").onclick=function(){ gsKick(0); toast("Sincronizando con tu hoja…"); };
     if($("gsRe")) $("gsRe").onclick=gsOpenConnect;
     $("gsOff").onclick=function(){
@@ -4120,6 +4322,7 @@
           try{ localStorage.setItem(GS_CFG_KEY, JSON.stringify({url:GS.url, k:GS.k})); }catch(e){}
           gsPersist(); closeSheet(); gsStart();
           toast("Conectado a tu hoja", "ok");
+          setTimeout(maybeAskLetter, 900);
           return;
         }
         GS.on=prev.on; GS.url=prev.url; GS.k=prev.k; GS.blocked=false;
@@ -4150,13 +4353,15 @@
       toast("No se pudieron leer los datos de este teléfono; se traen de tu cuenta.");
     }).then(function(){
       LOCAL.loading=false; buildSeen(); renderAll(); setSync("local"); syncInit(); gsStart();
+      setTimeout(maybeAskLetter, 1500);
     });
-  } else { setSync("local"); syncInit(); gsStart(); }
+  } else { setSync("local"); syncInit(); gsStart(); setTimeout(maybeAskLetter, 1500); }
 })();
 
 // Instalación como app (GitHub Pages): registra el service worker si el navegador lo permite.
 try{
-  if(!IN_FRAME && "serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){
+  var swInFrame=(function(){ try{ return window.self!==window.top; }catch(e){ return true; } })();
+  if(!swInFrame && "serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){
     window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
   }
 }catch(e){}
