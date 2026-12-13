@@ -1521,20 +1521,39 @@
     var t=todayStr(); if(t===lastToday) return;
     var wasToday = state.day===lastToday;
     lastToday=t;
-    if(wasToday){ state.day=t; renderAll(); toast("Nuevo día: "+shortDate(t)+". Las ventas ya se guardan en esta fecha."); }
+    if(wasToday){ goDay(t); toast("Nuevo día: "+shortDate(t)+". Las ventas ya se guardan en esta fecha."); }
     else renderDay();
   }
   setInterval(checkNewDay, 30000);
   document.addEventListener("visibilitychange", function(){ if(!document.hidden) checkNewDay(); });
   window.addEventListener("focus", checkNewDay);
+  // Animación al cambiar de día: la fecha y el contenido se deslizan hacia el lado del día nuevo.
+  var RM=window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+  function dayAnim(dir){
+    if(!dir || (RM && RM.matches)) return;
+    var lab=$("dayLabel"), x=dir>0 ? 1 : -1;
+    if(lab && lab.animate) lab.animate([{transform:"translateX("+(x*22)+"px)",opacity:0},{transform:"none",opacity:1}],
+      {duration:260, easing:"cubic-bezier(.2,.8,.2,1)"});
+    var nav=$(dir>0 ? "nextDay" : "prevDay");
+    if(nav && nav.animate) nav.animate([{transform:"scale(.82)"},{transform:"none"}], {duration:220, easing:"ease-out"});
+    var pan=$(state.tab==="caja" ? "panelCaja" : "panelVender");
+    if(pan && pan.animate) pan.animate([{transform:"translateX("+(x*28)+"px)",opacity:.25},{transform:"none",opacity:1}],
+      {duration:300, easing:"cubic-bezier(.2,.8,.2,1)"});
+  }
+  // Cambia al día D (con su animación según si va hacia adelante o hacia atrás).
+  function goDay(D){
+    if(!D || D===state.day){ return; }
+    var dir = D>state.day ? 1 : -1;
+    state.day=D; state.dayOk=null; renderAll(); dayAnim(dir);
+  }
   function shiftDay(n){
     var d=new Date(state.day+"T12:00:00"); d.setDate(d.getDate()+n);
-    state.day=toStr(d); state.dayOk=null; renderAll();
+    goDay(toStr(d));
   }
   $("prevDay").onclick=function(){ shiftDay(-1); };
   $("nextDay").onclick=function(){ shiftDay(1); };
   $("datePick").addEventListener("click", function(){ try{ if(this.showPicker) this.showPicker(); }catch(e){} });
-  $("datePick").onchange=function(){ if(this.value){ state.day=this.value; state.dayOk=null; renderAll(); } };
+  $("datePick").onchange=function(){ if(this.value) goDay(this.value); };
 
   /* ---------- Tabs ---------- */
   // Cada pestaña recuerda dónde te quedaste; al volver, regresa ahí (y la barra se muestra).
@@ -1550,8 +1569,18 @@
       showBar(true);
     });
   }
+  // Animación al cambiar de pestaña (distinta a la de los días): lo nuevo sube un poco y aparece,
+  // y el botón tocado da un pequeño rebote.
+  function tabAnim(el, btn, big){
+    if(RM && RM.matches) return;
+    if(el && el.animate) el.animate([{transform:"translateY("+(big?18:10)+"px) scale("+(big?.97:.985)+")",opacity:0},{transform:"none",opacity:1}],
+      {duration:big?320:240, easing:"cubic-bezier(.2,.9,.25,1)"});
+    if(btn && btn.animate) btn.animate([{transform:"scale(1)"},{transform:"scale(.9)"},{transform:"scale(1.05)"},{transform:"scale(1)"}],
+      {duration:300, easing:"ease-out"});
+  }
   function setTab(t){
-    if(state.tab!==t) savePos();
+    var changed = state.tab!==t;
+    if(changed) savePos();
     state.tab=t;
     $("tabVender").setAttribute("aria-selected", t==="vender");
     $("tabCaja").setAttribute("aria-selected", t==="caja");
@@ -1562,6 +1591,7 @@
     showBar(true);
     updateDock();
     restorePos();
+    if(changed) tabAnim($(t==="caja" ? "panelCaja" : "panelVender"), $(t==="caja" ? "tabCaja" : "tabVender"), true);
   }
   /* ---------- Encabezado que se oculta al bajar y aparece al subir ---------- */
   // Las subpestañas viven dentro del encabezado para ocultarse junto con él.
@@ -1608,6 +1638,7 @@
   $("tabCaja").onclick=function(){ setTab("caja"); };
   document.querySelectorAll("[data-vsub]").forEach(function(b){
     b.onclick=function(){
+      var was=state.vsub;
       savePos();
       state.vsub=b.getAttribute("data-vsub");
       document.querySelectorAll("[data-vsub]").forEach(function(x){ x.setAttribute("aria-selected", x===b); });
@@ -1615,15 +1646,18 @@
       if(state.vsub==="pend") renderPend();
       updateDock();
       restorePos();
+      if(was!==state.vsub) tabAnim($("vsub-"+state.vsub), b, false);
     };
   });
   document.querySelectorAll("[data-csub]").forEach(function(b){
     b.onclick=function(){
+      var was=state.csub;
       savePos();
       state.csub=b.getAttribute("data-csub");
       document.querySelectorAll("[data-csub]").forEach(function(x){ x.setAttribute("aria-selected", x===b); });
       ["resumen","movimientos","corte","historial"].forEach(function(k){ $("csub-"+k).classList.toggle("hidden", k!==state.csub); });
       restorePos();
+      if(was!==state.csub) tabAnim($("csub-"+state.csub), b, false);
     };
   });
 
@@ -2257,7 +2291,7 @@
       "<button class='btn primary' id='dayToday'>Registrar hoy, "+shortDate(today)+"</button>"+
       "<button class='btn ghost' id='dayOther' style='width:100%'>Registrar el "+dayLabel(other)+"</button>"+
       "<button class='btn ghost' id='dayCancel' style='width:100%;background:none'>Cancelar</button></div>");
-    $("dayToday").onclick=function(){ closeSheet(); state.day=today; state.dayOk=null; renderAll(); setTimeout(openPay, 60); };
+    $("dayToday").onclick=function(){ closeSheet(); goDay(today); setTimeout(openPay, 60); };
     $("dayOther").onclick=function(){ closeSheet(); state.dayOk=other; setTimeout(openPay, 60); };
     $("dayCancel").onclick=closeSheet;
   }
@@ -3515,7 +3549,7 @@
       b.innerHTML="<div class='grow'><div class='hd'>"+dayLabelPlain(d)+(d===todayStr() ? "<span class='today'>Hoy</span>" : "")+"</div>"+
         "<div class='hm'>Vendido "+money(t.sold)+" · Gastos <span class='out'>−"+money(t.out)+"</span></div>"+badge+"</div>"+
         "<div class='right'><div class='lbl'>Ganancia</div><div class='val"+(gan<0 ? " neg" : "")+"'>"+sm(gan)+"</div></div>";
-      b.onclick=function(){ state.day=d; goCsub("resumen"); renderAll(); window.scrollTo({top:0}); };
+      b.onclick=function(){ var dir = d>state.day ? 1 : d<state.day ? -1 : 0; state.day=d; goCsub("resumen"); renderAll(); window.scrollTo({top:0}); dayAnim(dir); };
       list.appendChild(b);
     });
   }
