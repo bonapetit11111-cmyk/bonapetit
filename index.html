@@ -830,12 +830,14 @@
   .barrow .tab{padding:.45rem .3rem;font-size:.9rem;min-height:2.1rem}
   .appbar .subtabs{margin:.4rem 0 0;gap:.35rem;justify-content:flex-end}
   /* Estado de Google Sheets, a la izquierda de Pedido / Ventas de hoy */
-  /* Gota sutil que viaja entre pestañas */
-  .lqblob{position:absolute;left:0;top:0;border-radius:999px;pointer-events:none;z-index:0;opacity:0;font-style:normal}
-  .liquid > .lqblob{opacity:1}
-  .liquid > button{position:relative;z-index:1;transition:none!important}
-  .liquid > .tab, .liquid > .subtab{background:transparent!important}
-  .liquid > .subtab[aria-selected="true"]{border-color:var(--line)!important}
+  /* Gota sutil que viaja entre pestañas: capa "elegida" recortada con la forma de la gota */
+  .lqov{position:absolute;inset:0;pointer-events:none;z-index:3;display:none;clip-path:inset(0 100% 0 0)}
+  .liquid > .lqov{display:block}
+  .lqov .lqcopy{position:absolute;margin:0;background:transparent!important;border-color:transparent!important;color:inherit!important;
+    display:flex;align-items:center;justify-content:center;box-sizing:border-box;transition:none!important;flex:none}
+  .liquid > button{transition:none!important}
+  .liquid > .tab.lqend{background:var(--surface2)!important;color:var(--muted)!important}
+  .liquid > .subtab.lqend{background:var(--surface)!important;border-color:var(--line)!important;color:var(--muted)!important}
   .gspill{margin-right:auto;position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:2.3rem;height:2.3rem;
     border:0;border-radius:50%;background:none;color:var(--muted);padding:0;cursor:pointer;touch-action:manipulation;transition:color .3s,background .3s}
   .gspill svg{width:1.35rem;height:1.35rem;display:block}
@@ -1579,43 +1581,71 @@
   }
   // Animación al cambiar de pestaña: el color de la pestaña elegida viaja como una gota (sutil)
   // y el contenido se desliza desde ese lado.
-  // Mientras la gota viaja, cada texto conserva su color anterior y cambia cuando la gota ya lo cubre;
-  // al terminar (o si se toca otra pestaña) siempre se limpian, para que nunca quede un color a medias.
+  // Cómo: durante la animación las dos pestañas se ven "sin elegir" y encima va una capa con el aspecto
+  // de "elegida" (fondo y texto claro) recortada con la forma de la gota. Así el texto siempre se lee:
+  // claro donde está la gota y normal donde no, letra por letra. Si hay pestañas en medio
+  // (p. ej. Pedido → Ventas) la gota no pasa sobre ellas: se escurre de una y se forma en la otra.
   function liquid(oldB, newB){
     if(!oldB || !newB || oldB===newB || !newB.animate) return 0;
     var box=newB.parentNode, R = oldB.offsetLeft < newB.offsetLeft;
     if(!box || box.offsetParent===null) return R ? 1 : -1;
     if(getComputedStyle(box).position==="static") box.style.position="relative";
-    var blob=box.querySelector(":scope > .lqblob");
-    if(!blob){ blob=document.createElement("i"); blob.className="lqblob"; blob.setAttribute("aria-hidden","true"); box.insertBefore(blob, box.firstChild); }
-    // Si la gota venía en camino (toques rápidos), sale desde donde va, no desde el principio.
-    var a=oldB.offsetLeft, aw=oldB.offsetWidth;
-    if(blob._a){ var cs=getComputedStyle(blob); a=parseFloat(cs.left)||a; aw=parseFloat(cs.width)||aw; blob._a.onfinish=blob._a.oncancel=null; blob._a.cancel(); blob._a=null; }
-    if(blob._clean) blob._clean();
-    function look(el){ var t=el.style.transition; el.style.transition="none"; var c=getComputedStyle(el), r={bg:c.backgroundColor, c:c.color}; el.style.transition=t; return r; }
-    var on=look(newB), off=look(oldB), bg=on.bg;
-    newB.style.color=off.c; oldB.style.color=on.c;
-    var swap=setTimeout(function(){ newB.style.color=""; oldB.style.color=""; }, 150);
-    blob._clean=function(){ clearTimeout(swap); newB.style.color=""; oldB.style.color=""; blob._clean=null; };
-    var b=newB.offsetLeft, bw=newB.offsetWidth;
-    blob.style.background=bg; blob.style.top=newB.offsetTop+"px"; blob.style.height=newB.offsetHeight+"px";
-    // A medio camino la gota se estira un poco: la punta va adelante y la cola se queda atrás.
-    var L1 = R ? a+(b-a)*.35 : b+(a-b)*.15, R1 = R ? (b+bw)-((b+bw)-(a+aw))*.15 : (a+aw)-((a+aw)-(b+bw))*.35;
-    var mid={l:L1, w:Math.max(R1-L1, Math.min(aw,bw))};
-    var D=400;
-    box.classList.add("liquid");
-    var an=blob.animate([
-      {left:a+"px", width:aw+"px", transform:"scaleY(1)"},
-      {left:mid.l+"px", width:mid.w+"px", transform:"scaleY(.92)", offset:.45},
-      {left:(b+(R?1:-1))+"px", width:bw+"px", transform:"scaleY(1.03)", offset:.78},
-      {left:b+"px", width:bw+"px", transform:"scaleY(1)"}
-    ], {duration:D, easing:"cubic-bezier(.4,.6,.3,1)"});
-    blob._a=an;
+    var ov=box.querySelector(":scope > .lqov"), from=null;
+    if(ov && ov._a){
+      // Toques rápidos: la gota sale desde donde iba
+      var m=/inset\(([-\d.]+)px ([-\d.]+)px ([-\d.]+)px ([-\d.]+)px/.exec(getComputedStyle(ov).clipPath||"");
+      if(m) from={l:+m[4], r:box.clientWidth-(+m[2])};
+      ov._a.onfinish=ov._a.oncancel=null; ov._a.cancel(); ov._a=null;
+    }
+    if(ov && ov._clean) ov._clean();
+    if(!ov){ ov=document.createElement("div"); ov.className="lqov"; ov.setAttribute("aria-hidden","true"); box.appendChild(ov); }
+    // Colores de "elegida", leídos sin transiciones
+    var t=newB.style.transition; newB.style.transition="none"; var cs=getComputedStyle(newB), bg=cs.backgroundColor, fg=cs.color; newB.style.transition=t;
+    ov.style.background=bg; ov.style.color=fg; ov.innerHTML="";
+    var W=box.clientWidth, H=box.clientHeight;
+    box.querySelectorAll(":scope > button").forEach(function(x){
+      if(!x.offsetParent || x.classList.contains("gspill")) return;
+      var c=x.cloneNode(true); c.removeAttribute("id"); c.querySelectorAll("[id]").forEach(function(y){ y.removeAttribute("id"); });
+      ["aria-selected","data-vsub","data-csub","role","aria-live"].forEach(function(k){ c.removeAttribute(k); }); c.tabIndex=-1; c.className=x.className+" lqcopy";
+      c.style.left=x.offsetLeft+"px"; c.style.top=x.offsetTop+"px"; c.style.width=x.offsetWidth+"px"; c.style.height=x.offsetHeight+"px";
+      ov.appendChild(c);
+    });
+    function ins(l, r, el, k){ var sh=(k||0)*el.offsetHeight/2, tp=el.offsetTop+sh, bt=H-(el.offsetTop+el.offsetHeight)+sh;
+      return "inset("+tp+"px "+Math.max(0,W-r).toFixed(1)+"px "+bt+"px "+l.toFixed(1)+"px round 999px)"; }
+    var a=from ? from.l : oldB.offsetLeft, ar=from ? from.r : oldB.offsetLeft+oldB.offsetWidth;
+    var b=newB.offsetLeft, br=b+newB.offsetWidth, aw=ar-a, bw=br-b;
+    var lo=Math.min(a,b), hi=Math.max(ar,br), between=false;
+    box.querySelectorAll(":scope > button").forEach(function(x){ if(x!==oldB && x!==newB && x.offsetParent && !x.classList.contains("gspill") && x.offsetLeft>lo && x.offsetLeft+x.offsetWidth<hi) between=true; });
+    var frames;
+    if(!between){
+      // Vecinas: la punta se adelanta, la cola la alcanza y se asienta con un rebote mínimo
+      var L1 = R ? a+(b-a)*.35 : b+(a-b)*.15, R1 = R ? br-(br-ar)*.15 : ar-(ar-br)*.35;
+      frames=[
+        {clipPath:ins(a, ar, newB)},
+        {clipPath:ins(L1, Math.max(R1, L1+Math.min(aw,bw)), newB), offset:.45},
+        {clipPath:ins(b+(R?1.5:-1.5), br+(R?1.5:-1.5), newB), offset:.8},
+        {clipPath:ins(b, br, newB)}
+      ];
+    } else {
+      // Con pestañas en medio: se escurre hacia un lado y se forma en la nueva
+      var ea = R ? ar : a, eb = R ? b : br;
+      frames=[
+        {clipPath:ins(a, ar, newB)},
+        {clipPath:ins(ea, ea, newB, .7), offset:.42},
+        {clipPath:ins(eb, eb, newB, .7), offset:.5},
+        {clipPath:ins(R ? b : b-1.5, R ? br+1.5 : br, newB), offset:.85},
+        {clipPath:ins(b, br, newB)}
+      ];
+    }
+    newB.classList.add("lqend"); oldB.classList.add("lqend"); box.classList.add("liquid");
+    ov._clean=function(){ newB.classList.remove("lqend"); oldB.classList.remove("lqend"); ov.innerHTML=""; ov._clean=null; };
+    var an=ov.animate(frames, {duration:between?440:400, easing:"cubic-bezier(.4,.6,.3,1)", fill:"none"});
+    ov._a=an;
     function end(){
-      if(blob._a!==an) return; blob._a=null;
-      if(blob._clean) blob._clean();
+      if(ov._a!==an) return; ov._a=null;
       var bs=box.querySelectorAll(":scope > button");
       bs.forEach(function(x){ x.style.transition="none"; });
+      if(ov._clean) ov._clean();
       box.classList.remove("liquid"); void box.offsetWidth;
       requestAnimationFrame(function(){ bs.forEach(function(x){ x.style.transition=""; }); });
     }
