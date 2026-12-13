@@ -40,6 +40,8 @@
     font-size:16px;line-height:1.45}
   button,[role="button"],select,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
   button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+  /* Lo que entra deslizándose de lado no debe ensanchar la página (se movía o hacía zoom) */
+  html,body{overflow-x:clip}
   input,select{font:inherit;color:var(--ink);background:var(--surface);
     border:1.5px solid var(--line);border-radius:12px;padding:.55rem .7rem;width:100%}
   *{-webkit-tap-highlight-color:transparent}
@@ -649,7 +651,7 @@
   @keyframes dockUp{from{transform:translateY(110%)}to{transform:none}}
   .docklist:not(.hidden){animation:slideIn .22s ease-out}
   @keyframes slideIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-  #panelVender:not(.hidden),#panelCaja:not(.hidden),[id^="vsub-"]:not(.hidden),[id^="csub-"]:not(.hidden),
+  /* Las pestañas se animan desde el código (deslizamiento); aquí solo las cajitas de la hoja de cobro */
   #cashBox:not(.hidden),#mixBox:not(.hidden),#mixRecvBox:not(.hidden){animation:panelIn .22s ease-out}
   @keyframes panelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   .tile .mitem.bump{animation:bump .3s ease-out}
@@ -828,12 +830,6 @@
   .barrow .tab{padding:.45rem .3rem;font-size:.9rem;min-height:2.1rem}
   .appbar .subtabs{margin:.4rem 0 0;gap:.35rem;justify-content:flex-end}
   /* Estado de Google Sheets, a la izquierda de Pedido / Ventas de hoy */
-  /* Gota que viaja entre pestañas */
-  .lqblob{position:absolute;left:0;top:0;border-radius:999px;pointer-events:none;z-index:0;opacity:0;font-style:normal}
-  .liquid > .lqblob{opacity:1}
-  .liquid > button{position:relative;z-index:1;transition:none!important}
-  .liquid > .tab, .liquid > .subtab{background:transparent!important}
-  .liquid > .subtab[aria-selected="true"]{border-color:var(--line)!important}
   .gspill{margin-right:auto;position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:2.3rem;height:2.3rem;
     border:0;border-radius:50%;background:none;color:var(--muted);padding:0;cursor:pointer;touch-action:manipulation;transition:color .3s,background .3s}
   .gspill svg{width:1.35rem;height:1.35rem;display:block}
@@ -1575,47 +1571,10 @@
       showBar(true);
     });
   }
-  // Animación al cambiar de pestaña: el color de la pestaña elegida viaja como una gota de agua.
-  // Se estira hacia la pestaña nueva, el lado de atrás la alcanza y al llegar se asienta con un rebote;
-  // el contenido se desliza desde el mismo lado.
-  function liquid(oldB, newB){
-    if(!oldB || !newB || oldB===newB || !newB.animate) return 0;
-    var box=newB.parentNode;
-    if(getComputedStyle(box).position==="static") box.style.position="relative";
-    var blob=box.querySelector(":scope > .lqblob");
-    if(!blob){ blob=document.createElement("i"); blob.className="lqblob"; blob.setAttribute("aria-hidden","true"); box.insertBefore(blob, box.firstChild); }
-    if(blob._a) blob._a.cancel();
-    function look(el){ var t=el.style.transition; el.style.transition="none"; var cs=getComputedStyle(el), r={bg:cs.backgroundColor, c:cs.color}; el.style.transition=t; return r; }
-    var on=look(newB), off=look(oldB);
-    var a=oldB.offsetLeft, aw=oldB.offsetWidth, b=newB.offsetLeft, bw=newB.offsetWidth, R=b>a;
-    blob.style.background=on.bg; blob.style.top=newB.offsetTop+"px"; blob.style.height=newB.offsetHeight+"px";
-    var mid = R ? {l:a+aw*.3, w:(b+bw)-(a+aw*.3)} : {l:b, w:(a+aw*.7)-b};
-    var land = R ? {l:b-2, w:bw+6} : {l:b-4, w:bw+6};
-    var D=520;
-    box.classList.add("liquid");
-    var an=blob.animate([
-      {left:a+"px", width:aw+"px", transform:"scale(1,1)"},
-      {left:mid.l+"px", width:mid.w+"px", transform:"scale(1,.78)", offset:.42},
-      {left:land.l+"px", width:land.w+"px", transform:"scale(1,1.1)", offset:.72},
-      {left:b+"px", width:bw+"px", transform:"scale(1,1)"}
-    ], {duration:D, easing:"cubic-bezier(.35,.75,.3,1)"});
-    blob._a=an;
-    function end(){
-      if(blob._a!==an) return; blob._a=null;
-      // Sin transición al quitar la gota, para que el color quede puesto al instante (sin parpadeo).
-      var bs=box.querySelectorAll(":scope > button");
-      bs.forEach(function(x){ x.style.transition="none"; });
-      box.classList.remove("liquid"); void box.offsetWidth;
-      requestAnimationFrame(function(){ bs.forEach(function(x){ x.style.transition=""; }); });
-    }
-    an.onfinish=end; an.oncancel=end;
-    newB.animate([{color:off.c},{color:off.c, offset:.3},{color:on.c, offset:.55},{color:on.c}], {duration:D});
-    oldB.animate([{color:on.c},{color:on.c, offset:.1},{color:off.c, offset:.35},{color:off.c}], {duration:D});
-    return R ? 1 : -1;
-  }
+  // Animación al cambiar de pestaña: el contenido se desliza desde el lado de la pestaña tocada.
   function tabAnim(el, btn, big, oldBtn){
     if(RM && RM.matches) return;
-    var dir=liquid(oldBtn, btn) || 1;
+    var dir = oldBtn && btn && oldBtn.offsetLeft>btn.offsetLeft ? -1 : 1;
     if(el && el.animate) el.animate([{transform:"translateX("+(dir*(big?44:30))+"px)",opacity:0},{transform:"none",opacity:1}],
       {duration:big?380:320, easing:"cubic-bezier(.25,.9,.3,1)"});
   }
