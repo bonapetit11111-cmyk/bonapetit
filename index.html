@@ -968,6 +968,42 @@
   @keyframes payInL{from{transform:translateX(-100%)}to{transform:none}}
   @keyframes payOutL{from{transform:none}to{transform:translateX(-100%)}}
   @keyframes payOutR{from{transform:none}to{transform:translateX(100%)}}
+  /* Aviso escondido: no debe tapar toques (un aviso con botón seguía atrapándolos después de irse) */
+  .toast:not(.show){pointer-events:none!important}
+  /* ===== Por cobrar: pedidos que se pagan al recogerlos ===== */
+  .subtab .pcount{display:inline-flex;align-items:center;justify-content:center;min-width:1.35rem;height:1.35rem;padding:0 .3rem;margin-left:.25rem;
+    border-radius:999px;background:var(--amber);color:#2a1a05;font-size:.78rem;font-weight:800;line-height:1}
+  .subtab .pcount:empty{display:none}
+  .savebtn{flex:none;min-height:3.7rem;border-radius:999px;border:2px solid var(--amber);background:var(--surface);color:var(--ink);
+    font-weight:800;font-size:1rem;line-height:1.1;padding:.3rem .9rem;touch-action:manipulation;transition:transform .08s}
+  .savebtn:active{transform:scale(.97)}
+  .savebtn small{display:block;font-size:.72rem;font-weight:700;color:var(--muted)}
+  .dock.twobtn .paybtn{width:auto;padding:0 1.2rem}
+  .dock.twobtn .dockv{font-size:clamp(1.3rem,5.4vw,2rem)}
+  @media (max-width:560px){.dock.twobtn .dockin{gap:.45rem}.dock.twobtn .paybtn{font-size:1.1rem;padding:0 1rem}.savebtn{padding:.3rem .65rem;font-size:.95rem}}
+  @media (max-width:380px){.dock.twobtn .dockin{gap:.35rem}.dock.twobtn .paybtn{font-size:1.02rem;padding:0 .8rem}.savebtn{padding:.3rem .5rem;font-size:.88rem}.savebtn small{font-size:.66rem}.dock.twobtn .dockv{font-size:1.3rem}}
+  .dockedit{max-width:760px;margin:0 auto .55rem;display:flex;align-items:center;gap:.5rem;background:var(--amber-soft,#fdf0d5);color:#5a3a06;
+    border-radius:12px;padding:.45rem .5rem .45rem .8rem;font-weight:700;font-size:.9rem}
+  .dockedit span{flex:1;min-width:0}
+  .dockedit button{flex:none;border-radius:999px;background:rgba(0,0,0,.08);color:inherit;font-weight:800;padding:.35rem .75rem;font-size:.85rem}
+  .pempty{text-align:center;color:var(--muted);padding:2rem 1rem}
+  .pcard{background:var(--card);border:1.5px solid var(--line);border-left:6px solid var(--amber);border-radius:14px;padding:.75rem .85rem;margin-bottom:.7rem}
+  .pcard.ready{border-left-color:var(--green);background:color-mix(in srgb,var(--green) 7%,var(--card))}
+  .phead2{display:flex;align-items:center;gap:.55rem}
+  .pno{font-size:1.45rem;font-weight:800}
+  .pname{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;background:none;padding:.2rem 0;color:var(--ink)}
+  .pname.none{color:var(--muted);font-weight:600;text-decoration:underline dotted}
+  .ptime{color:var(--muted);font-size:.85rem;white-space:nowrap}
+  .pmore{flex:none;width:2.3rem;height:2.3rem;border-radius:50%;background:var(--surface2);font-weight:800;font-size:1.1rem}
+  .pcard .sitems{margin:.35rem 0 .2rem}
+  .ptotal{display:flex;justify-content:space-between;font-weight:800;font-size:1.1rem;padding:.3rem 0 .55rem}
+  .pacts{display:flex;gap:.45rem}
+  .pacts button{min-height:2.9rem;border-radius:999px;font-weight:800;font-size:.95rem;touch-action:manipulation}
+  .pacts .pready{flex:1;background:var(--surface2);color:var(--ink)}
+  .pcard.ready .pacts .pready{background:var(--green);color:#fff}
+  .pacts .padd{flex:1;background:var(--surface2);color:var(--ink)}
+  .pacts .ppay{flex:1.4;background:var(--pay);color:#fff}
+  .pbadge{font-size:.75rem;font-weight:800;border-radius:999px;padding:.15rem .5rem;background:var(--green);color:#fff}
 </style>
 </head>
 <body>
@@ -993,11 +1029,16 @@
     <div class="subtabs" id="subV" role="tablist" aria-label="Subsecciones de Vender">
       <button type="button" class="gspill off" id="gsPill" aria-live="polite"><i></i><span id="gsPillTxt">Sin conectar</span></button>
       <button class="subtab" data-vsub="pedido" aria-selected="true">Pedido</button>
-      <button class="subtab" data-vsub="ventas" aria-selected="false">Ventas de hoy</button>
+      <button class="subtab" data-vsub="pend" aria-selected="false">Por cobrar<b class="pcount" id="pendCount"></b></button>
+      <button class="subtab" data-vsub="ventas" aria-selected="false">Ventas</button>
     </div>
 
     <div id="vsub-pedido">
       <div id="menuBox"></div>
+    </div>
+
+    <div id="vsub-pend" class="hidden">
+      <div id="pendList"></div>
     </div>
 
     <div id="vsub-ventas" class="hidden">
@@ -1074,12 +1115,14 @@
 
 <div class="dock hidden" id="dock">
   <div class="docklist hidden" id="dockList"></div>
+  <div class="dockedit hidden" id="dockEdit"><span id="dockEditTxt"></span><button type="button" id="dockEditX">Salir sin guardar</button></div>
   <div class="dockin">
     <button type="button" class="dockclear" id="dockClear" aria-label="Vaciar pedido" title="Vaciar pedido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>
     <button type="button" class="dockinfo" id="dockToggle" aria-expanded="false" aria-controls="dockList">
       <span class="dockk"><span id="dockCount">Total</span> <span class="chev" aria-hidden="true">▴</span></span>
       <span class="dockv" id="dockTotal">$0.00</span>
     </button>
+    <button type="button" class="savebtn" id="dockSave">Guardar<small>paga después</small></button>
     <button type="button" class="paybtn" id="dockCharge">Cobrar</button>
   </div>
 </div>
@@ -1384,7 +1427,7 @@
     t.classList.add("show");
     clearTimeout(toastTimer); toastTimer=setTimeout(function(){
       t.classList.add("hiding");
-      t._hideT=setTimeout(function(){ t.classList.remove("show","hiding"); }, 260);
+      t._hideT=setTimeout(function(){ t.classList.remove("show","hiding","act"); }, 260);
     }, action ? 5000 : (kind==="ok"||kind==="void") ? 1800 : 2600);
   }
 
@@ -1465,7 +1508,7 @@
     var pick=$("dayLabel").closest("button,label,.daypick");
     if(pick) pick.classList.toggle("nottoday", !isToday);
     var vt=document.querySelector('[data-vsub="ventas"]');
-    if(vt) vt.textContent = isToday ? "Ventas de hoy" : "Ventas del "+shortDate(state.day);
+    if(vt) vt.textContent = isToday ? "Ventas" : "Ventas "+shortDate(state.day);
   }
   // ---- La fecha avanza sola a medianoche si estabas en "hoy" ----
   var lastToday=todayStr();
@@ -1563,7 +1606,8 @@
       savePos();
       state.vsub=b.getAttribute("data-vsub");
       document.querySelectorAll("[data-vsub]").forEach(function(x){ x.setAttribute("aria-selected", x===b); });
-      ["pedido","ventas"].forEach(function(k){ $("vsub-"+k).classList.toggle("hidden", k!==state.vsub); });
+      ["pedido","pend","ventas"].forEach(function(k){ $("vsub-"+k).classList.toggle("hidden", k!==state.vsub); });
+      if(state.vsub==="pend") renderPend();
       updateDock();
       restorePos();
     };
@@ -1579,7 +1623,7 @@
   });
 
   /* ---------- Datos derivados ---------- */
-  function daySales(){ return data.sales.filter(function(s){ return s.date===state.day && !s.voided; }); }
+  function daySales(){ return data.sales.filter(function(s){ return s.date===state.day && !s.voided && !s.pending; }); }
   function dayMovements(){ return data.movements.filter(function(m){ return m.date===state.day; }); }
   // Cada movimiento es de un solo tipo (venta, gasto, entrada o retiro)
   // y toca una sola "cartera": el efectivo de la caja o el banco (transferencia y tarjeta).
@@ -1588,7 +1632,7 @@
   function mvSide(m){ return (m.side==="dulce" || m.side==="salado") ? m.side : "compartido"; }
   function r2(n){ return Math.round((Number(n)||0)*100)/100; }
   function totalsFor(date){
-    var sales=data.sales.filter(function(s){ return s.date===date && !s.voided; });
+    var sales=data.sales.filter(function(s){ return s.date===date && !s.voided && !s.pending; });
     var movs=data.movements.filter(function(m){ return m.date===date; });
     var t={ sales:sales, movs:movs, cashSales:0, card:0, trans:0, sold:0, nCash:0, nTrans:0, nCard:0,
       inCash:0, inBank:0, gastoCash:0, gastoBank:0, retiros:0 };
@@ -2177,12 +2221,13 @@
     var t=cartTotal(); if(t<=0) return;
     checkNewDay();
     var today=todayStr();
-    if(state.day!==today && state.dayOk!==state.day){ askSaleDay(); return; }
+    if(!state.payFor && state.day!==today && state.dayOk!==state.day){ askSaleDay(); return; }
     // Cada cobro empieza en Efectivo.
     state.pay="efectivo";
     document.querySelectorAll("#payRow .pay").forEach(function(x){ x.setAttribute("aria-pressed", x.getAttribute("data-pay")==="efectivo"); });
     $("payTotal").textContent=money(t);
-    $("payConfirm").textContent="Confirmar cobro · "+money(t);
+    var pf=state.payFor && pendById(state.payFor);
+    $("payConfirm").textContent=(pf ? "Cobrar orden #"+orderNo(pf)+" · " : "Confirmar cobro · ")+money(t);
     fillPayList();
     var qs=[t], bills=[50,100,200,500,1000];
     bills.forEach(function(x){ if(x>t && qs.length<4) qs.push(x); });
@@ -2328,7 +2373,13 @@
     var box=$("payList");
     if(!box.classList.contains("hidden") && !box.contains(e.target) && !$("payListBtn").contains(e.target)) showPayList(false);
   });
-  function closePay(){ hideOverlay($("payOverlay"), function(){ closeKeypad(); }); }
+  function closePay(){ hideOverlay($("payOverlay"), function(){ closeKeypad(); payClosed(); }); }
+  // Si se abrió el cobro desde "Por cobrar" y se cerró sin cobrar, el pedido vuelve a su lista.
+  function payClosed(){
+    if(!state.payDirect) return;
+    state.payDirect=false;
+    if(state.payFor){ unloadPend(); renderOrder(); }
+  }
   // Deslizar la hoja hacia abajo la cierra y regresa al pedido (el pedido no se borra).
   function swipeToClose(ov, onClosed){
     var sh=ov.querySelector(".sheet"), y0=0, x0=0, dy=0, drag=false, armed=false, raf=0, pts=[], kbAtStart=false;
@@ -2390,7 +2441,7 @@
     }
     sh.addEventListener("touchend", end); sh.addEventListener("touchcancel", end);
   }
-  swipeToClose($("payOverlay"), function(){ closeKeypad(); });
+  swipeToClose($("payOverlay"), function(){ closeKeypad(); payClosed(); });
   $("dockCharge").onclick=openPay;
   $("payClose").onclick=closePay;
   backdropClose($("payOverlay"), function(){ closePay(); });
@@ -2424,6 +2475,11 @@
       var dt=$("dockTotal"); dt.classList.remove("tick"); void dt.offsetWidth; dt.classList.add("tick");
     }
     if(!on) state.listOpen=false;
+    var pf=state.payFor && !state.payDirect ? pendById(state.payFor) : null;
+    $("dock").classList.add("twobtn");
+    setShown($("dockEdit"), !!pf);
+    if(pf) $("dockEditTxt").textContent="Agregando a la orden #"+orderNo(pf)+(pf.name ? " · "+pf.name : "");
+    $("dockSave").innerHTML = pf ? "Guardar<small>cambios</small>" : "Guardar<small>paga después</small>";
     drawDockList();
   }
   // Lista desplegable del pedido: se abre al tocar el total.
@@ -2623,8 +2679,31 @@
       var mr=parseFloat($("mixRecv").value);
       if(!isNaN(mr) && mr<cashPart){ toast("El efectivo recibido es menor que la parte en efectivo."); return; }
     }
-    var items=[];
-    cartList().forEach(function(p){ var q=state.cart[p.key]||0; if(q) items.push({productId:p.base, name:p.name, price:p.price, qty:q, fruit:p.fruit||""}); });
+    var items=cartItems();
+    if(state.payFor){
+      var ps=pendById(state.payFor);
+      state.payDirect=false;
+      if(!ps){ unloadPend(); closePay(); renderAll(); toast("Esa orden ya se cobró o se canceló en otro teléfono."); return; }
+      var today=todayStr();
+      ps.items=items; ps.total=t; ps.method=state.pay;
+      if(state.pay==="combinado"){ ps.cashPart=cashPart; ps.transPart=transPart; } else { delete ps.cashPart; delete ps.transPart; }
+      ps.ordered=ps.time; ps.time=Date.now();
+      if(ps.date!==today){
+        // Pedido de otro día: se cobra hoy como orden nueva y el pendiente viejo se quita.
+        var old=ps; ps=JSON.parse(JSON.stringify(old)); purgeVoided([old]);
+        ps.id=uid(); ps.date=today; ps.orderNo=nextOrderNo(today); data.sales.push(ps);
+      }
+      delete ps.pending; delete ps.ready; delete ps.readyAt;
+      // id fijo: si dos teléfonos la cobran a la vez, queda una sola entrada en la caja
+      var mid="mv-"+ps.id;
+      if(!data.movements.some(function(m){ return m.id===mid; }))
+        data.movements.push({ id:mid, date:ps.date, type:"entrada", concept:"Orden #"+ps.orderNo, category:null, amount:t, saleId:ps.id, time:ps.time });
+      unloadPend();
+      $("cashReceived").value=""; $("mixCash").value=""; $("mixRecv").value=""; closePay();
+      save(); renderAll();
+      toast("Orden #"+orderNo(ps)+" cobrada · "+money(t), "ok");
+      return;
+    }
     var sale={ id:uid(), date:state.day, items:items, total:t, method:state.pay, voided:false };
     if(state.pay==="combinado"){ sale.cashPart=cashPart; sale.transPart=transPart; }
     sale.time = Date.now();
@@ -2786,7 +2865,7 @@
       var row=document.createElement("div"); row.className="rowline saleline";
       row.innerHTML="<div class='grow'><div class='t'></div><div class='d'></div></div>"+
         "<div class='amt in'>"+money(s.total)+"</div><button class='btn danger small'>Anular</button>";
-      row.querySelector(".t").textContent="#"+orderNo(s)+(s.time ? " · "+timeLabel(s.time) : "")+" · "+methodDetail(s);
+      row.querySelector(".t").textContent="#"+orderNo(s)+(s.name ? " · "+s.name : "")+(s.time ? " · "+timeLabel(s.time) : "")+" · "+methodDetail(s);
       var d=row.querySelector(".d"); d.className="sitems";
       s.items.forEach(function(x){
         var li=document.createElement("div"); li.className="sitem"+tintClass(x.productId, x.fruit, x.name);
@@ -3413,7 +3492,7 @@
   /* ---------- Historial ---------- */
   function renderHistory(){
     var dates={};
-    data.sales.forEach(function(s){ if(!s.voided) dates[s.date]=true; });
+    data.sales.forEach(function(s){ if(!s.voided && !s.pending) dates[s.date]=true; });
     data.movements.forEach(function(m){ dates[m.date]=true; });
     Object.keys(data.capitals).forEach(function(d){ if(data.capitals[d]>0) dates[d]=true; });
     Object.keys(data.cortes).forEach(function(d){ if(corteCounted(data.cortes[d])!=null) dates[d]=true; });
@@ -3738,7 +3817,7 @@
   function renderSoft(){
     var ae=document.activeElement, body=$("corteBody");
     if(ae && body && body.contains(ae) && ae.tagName==="INPUT"){
-      renderDay(); renderMenu(); renderOrder(); renderSales(); renderSummary(); renderMovements(); renderHistory(); corteCalc();
+      renderDay(); renderMenu(); renderOrder(); renderSales(); renderPend(); renderSummary(); renderMovements(); renderHistory(); corteCalc();
     } else renderAll();
   }
   function buildPatch(D){
@@ -3831,10 +3910,10 @@
   function hhmm(t){ if(!t) return ""; var d=new Date(t); return isNaN(d) ? "" : String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
   // Lo que se ve en cada fila de la hoja (la app solo lee la columna oculta "datos").
   function gsSaleView(s){
-    var ok=!s.voided, cash=0, tr=0, t=r2(Number(s.total)||0);
+    var ok=!s.voided && !s.pending, cash=0, tr=0, t=r2(Number(s.total)||0);
     if(s.method==="combinado"){ cash=r2(Number(s.cashPart)||0); tr=r2(Number(s.transPart)||0); }
     else if(s.method==="transferencia") tr=t; else cash=t;
-    return [s.date, hhmm(s.time), s.orderNo||"", saleDetail(s), ok?t:"", PAY_TXT[s.method]||s.method||"", ok?cash:"", ok?tr:"", s.voided?"Anulada":""];
+    return [s.date, hhmm(s.time), s.orderNo||"", saleDetail(s), ok?t:"", ok ? (PAY_TXT[s.method]||s.method||"") : "", ok?cash:"", ok?tr:"", s.voided ? "Anulada" : s.pending ? "Por cobrar"+(s.ready ? " · listo" : "")+(s.name ? " · "+s.name : "") : ""];
   }
   function gsMovView(m, sales){
     var k=mvKind(m), cart;
@@ -4152,10 +4231,131 @@
     setTimeout(function(){ var i=$("gsUrl"); if(i && !i.value) i.focus(); else if($("gsKeyIn")) $("gsKeyIn").focus(); },50);
   }
 
+
+  /* ---------- Por cobrar: pedidos que se pagan al recogerlos ---------- */
+  // Se guardan como ventas con pending:true (viajan a la hoja y a los otros teléfonos como cualquier venta)
+  // y no cuentan en ningún total hasta que se cobran.
+  function pendAll(){ return data.sales.filter(function(s){ return s && s.pending && !s.voided; })
+    .sort(function(a,b){ return (a.time||0)-(b.time||0); }); }
+  function pendById(id){ var s=data.sales.find(function(x){ return x && x.id===id; }); return s && s.pending && !s.voided ? s : null; }
+  // Productos del pedido; los iguales se juntan en un renglón.
+  function cartItems(){
+    var items=[], idx={};
+    cartList().forEach(function(p){ var q=state.cart[p.key]||0; if(!q) return;
+      var k=[p.base,p.name,p.price,p.fruit||""].join("|");
+      if(idx[k]!=null) items[idx[k]].qty+=q;
+      else { idx[k]=items.length; items.push({productId:p.base, name:p.name, price:p.price, qty:q, fruit:p.fruit||""}); } });
+    return items;
+  }
+  // Pone un pedido pendiente en la barra (para cobrarlo o agregarle algo). Lo que estabas armando se guarda aparte.
+  function loadPend(s, direct){
+    if(!state.payFor && state.order.length) state.stash={cart:JSON.parse(JSON.stringify(state.cart)), order:state.order.slice()};
+    clearCart(); state.payFor=s.id; state.payDirect=!!direct;
+    s.items.forEach(function(x,i){
+      var k="pd:"+s.id+":"+i;
+      LINES[k]={key:k, base:x.productId, name:x.name, fruit:x.fruit||"", price:Number(x.price)||0};
+      state.cart[k]=Number(x.qty)||1; for(var j=0;j<state.cart[k];j++) state.order.push(k);
+    });
+  }
+  function unloadPend(){
+    state.payFor=null; state.payDirect=false; clearCart();
+    if(state.stash){ state.cart=state.stash.cart; state.order=state.stash.order; state.stash=null; }
+  }
+  function savePend(){
+    var t=cartTotal(); if(t<=0) return;
+    var items=cartItems(), s;
+    if(state.payFor){
+      s=pendById(state.payFor);
+      if(!s){ unloadPend(); renderAll(); toast("Esa orden ya se cobró o se canceló en otro teléfono."); return; }
+      s.items=items; s.total=t;
+      unloadPend(); save(); renderAll();
+      toast("Orden #"+orderNo(s)+" actualizada · "+money(t), "ok");
+      return;
+    }
+    var today=todayStr();
+    s={ id:uid(), date:today, items:items, total:t, method:"", voided:false, pending:true, time:Date.now() };
+    s.orderNo=nextOrderNo(today);
+    data.sales.push(s);
+    clearCart(); state.listOpen=false;
+    save(); renderAll();
+    window.scrollTo(0,0);
+    toast("#"+s.orderNo+" guardada · por cobrar", "ok", {label:"Nombre", fn:function(){ askPendName(s.id); }});
+  }
+  $("dockSave").onclick=savePend;
+  $("dockEditX").onclick=function(){ var pf=pendById(state.payFor); unloadPend(); renderOrder(); if(pf) toast("La orden #"+orderNo(pf)+" quedó igual."); };
+  function askPendName(id){
+    var s=pendById(id); if(!s) return;
+    openSheet("<h3>Nombre para la orden #"+esc(orderNo(s))+"</h3>"+
+      "<p class='sub'>Para reconocer al cliente cuando recoja: su nombre o algo que lo distinga.</p>"+
+      "<label class='fl'>Nombre<input type='text' id='pnIn' maxlength='30' autocomplete='off' value='"+esc(s.name||"")+"' placeholder='Ej. Juan, playera roja'></label>"+
+      "<div class='actions'><button class='btn primary' id='pnOk' style='flex:1'>Guardar</button><button class='btn ghost' id='pnCancel' style='flex:1'>Cancelar</button></div>");
+    function ok(){ var x=pendById(id); if(!x){ closeSheet(); return; } var v=$("pnIn").value.trim(); if(v) x.name=v; else delete x.name; save(); closeSheet(); renderAll(); }
+    $("pnOk").onclick=ok; $("pnCancel").onclick=closeSheet;
+    $("pnIn").addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); ok(); } });
+    setTimeout(function(){ var i=$("pnIn"); if(i) i.focus(); }, 60);
+  }
+  function agoLabel(ms){
+    var m=Math.max(0, Math.floor((Date.now()-ms)/60000));
+    return m<1 ? "ahora" : m<60 ? "hace "+m+" min" : "hace "+Math.floor(m/60)+" h "+(m%60)+" min";
+  }
+  function renderPend(){
+    var list=pendAll(), box=$("pendList");
+    $("pendCount").textContent = list.length ? list.length : "";
+    if(!box) return;
+    if(!list.length){ box.innerHTML="<div class='card pempty'>No hay pedidos por cobrar.<br>Al armar un pedido, toca <b>Guardar · paga después</b> y aparece aquí.</div>"; return; }
+    box.innerHTML="";
+    list.forEach(function(s){
+      var c=document.createElement("div"); c.className="pcard"+(s.ready ? " ready" : "");
+      c.innerHTML="<div class='phead2'><span class='pno'></span><button type='button' class='pname'></button><span class='ptime'></span><button type='button' class='pmore' aria-label='Más opciones'>⋯</button></div>"+
+        "<div class='sitems'></div><div class='ptotal'><span>Total</span><span class='pt'></span></div>"+
+        "<div class='pacts'><button type='button' class='pready'></button><button type='button' class='padd'>Agregar</button><button type='button' class='ppay'>Cobrar</button></div>";
+      c.querySelector(".pno").textContent="#"+orderNo(s);
+      var nm=c.querySelector(".pname"); nm.textContent=s.name || "Ponerle nombre"; nm.classList.toggle("none", !s.name);
+      nm.onclick=function(){ askPendName(s.id); };
+      c.querySelector(".ptime").textContent=(s.date!==todayStr() ? shortDate(s.date)+" · " : "")+(s.time ? agoLabel(s.time) : "");
+      var it=c.querySelector(".sitems");
+      s.items.forEach(function(x){
+        var li=document.createElement("div"); li.className="sitem"+tintClass(x.productId, x.fruit, x.name);
+        li.innerHTML="<span class='sq'></span><span class='sn'></span><span class='sp'></span>";
+        li.querySelector(".sq").textContent=x.qty+"×"; li.querySelector(".sn").textContent=x.name; li.querySelector(".sp").textContent=money(x.qty*x.price);
+        it.appendChild(li);
+      });
+      c.querySelector(".pt").textContent=money(s.total);
+      var rb=c.querySelector(".pready"); rb.textContent = s.ready ? "✓ Listo" : "Listo";
+      rb.onclick=function(){ var x=pendById(s.id); if(!x) return; if(x.ready){ delete x.ready; delete x.readyAt; } else { x.ready=true; x.readyAt=Date.now(); } save(); renderAll(); };
+      c.querySelector(".padd").onclick=function(){
+        var x=pendById(s.id); if(!x) return;
+        loadPend(x, false); setVsub("pedido"); renderOrder(); window.scrollTo(0,0);
+        toast("Agrega lo que falte y toca Guardar.");
+      };
+      c.querySelector(".ppay").onclick=function(){ var x=pendById(s.id); if(!x) return; loadPend(x, true); renderOrder(); openPay(); };
+      c.querySelector(".pmore").onclick=function(){ pendMenu(s.id); };
+      box.appendChild(c);
+    });
+  }
+  function pendMenu(id){
+    var s=pendById(id); if(!s) return;
+    openSheet("<h3>Orden #"+esc(orderNo(s))+(s.name ? " · "+esc(s.name) : "")+"</h3><p class='sub'>"+esc(saleDetail(s))+" · "+money(s.total)+"</p>"+
+      "<div class='actions' style='flex-direction:column'><button class='btn ghost' id='pmName' style='width:100%'>"+(s.name ? "Cambiar nombre" : "Ponerle nombre")+"</button>"+
+      "<button class='btn danger' id='pmDel' style='width:100%'>Cancelar pedido (no pagó)</button>"+
+      "<button class='btn ghost' id='pmClose' style='width:100%;background:none'>Cerrar</button></div>");
+    $("pmName").onclick=function(){ closeSheet(); setTimeout(function(){ askPendName(id); }, 220); };
+    $("pmClose").onclick=closeSheet;
+    $("pmDel").onclick=function(){
+      closeSheet();
+      setTimeout(function(){ confirmSheet("¿Cancelar la orden #"+orderNo(s)+"?", "Se quita de Por cobrar en todos los teléfonos. No cuenta como venta.", "Sí, cancelar", function(){
+        var x=pendById(id); if(!x) return; if(state.payFor===id) unloadPend(); purgeVoided([x]); toast("Orden #"+orderNo(x)+" cancelada.");
+      }); }, 220);
+    };
+  }
+  function setVsub(k){ var b=document.querySelector('[data-vsub="'+k+'"]'); if(b && state.vsub!==k) b.click(); }
+  // El tiempo de espera se actualiza solo
+  setInterval(function(){ if(state.tab==="vender" && state.vsub==="pend" && !document.hidden) renderPend(); }, 30000);
+
   /* ---------- Render general ---------- */
   function renderAll(){
     requestAnimationFrame(fixBar);
-    renderDay(); renderMenu(); renderOrder(); renderSales();
+    renderDay(); renderMenu(); renderOrder(); renderSales(); renderPend();
     renderSummary(); renderMovements(); renderCorte(); renderHistory();
     syncPeek(state.day);
   }
