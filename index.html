@@ -830,6 +830,12 @@
   .barrow .tab{padding:.45rem .3rem;font-size:.9rem;min-height:2.1rem}
   .appbar .subtabs{margin:.4rem 0 0;gap:.35rem;justify-content:flex-end}
   /* Estado de Google Sheets, a la izquierda de Pedido / Ventas de hoy */
+  /* Gota sutil que viaja entre pestañas */
+  .lqblob{position:absolute;left:0;top:0;border-radius:999px;pointer-events:none;z-index:0;opacity:0;font-style:normal}
+  .liquid > .lqblob{opacity:1}
+  .liquid > button{position:relative;z-index:1;transition:none!important}
+  .liquid > .tab, .liquid > .subtab{background:transparent!important}
+  .liquid > .subtab[aria-selected="true"]{border-color:var(--line)!important}
   .gspill{margin-right:auto;position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:2.3rem;height:2.3rem;
     border:0;border-radius:50%;background:none;color:var(--muted);padding:0;cursor:pointer;touch-action:manipulation;transition:color .3s,background .3s}
   .gspill svg{width:1.35rem;height:1.35rem;display:block}
@@ -1571,10 +1577,54 @@
       showBar(true);
     });
   }
-  // Animación al cambiar de pestaña: el contenido se desliza desde el lado de la pestaña tocada.
+  // Animación al cambiar de pestaña: el color de la pestaña elegida viaja como una gota (sutil)
+  // y el contenido se desliza desde ese lado.
+  // Mientras la gota viaja, cada texto conserva su color anterior y cambia cuando la gota ya lo cubre;
+  // al terminar (o si se toca otra pestaña) siempre se limpian, para que nunca quede un color a medias.
+  function liquid(oldB, newB){
+    if(!oldB || !newB || oldB===newB || !newB.animate) return 0;
+    var box=newB.parentNode, R = oldB.offsetLeft < newB.offsetLeft;
+    if(!box || box.offsetParent===null) return R ? 1 : -1;
+    if(getComputedStyle(box).position==="static") box.style.position="relative";
+    var blob=box.querySelector(":scope > .lqblob");
+    if(!blob){ blob=document.createElement("i"); blob.className="lqblob"; blob.setAttribute("aria-hidden","true"); box.insertBefore(blob, box.firstChild); }
+    // Si la gota venía en camino (toques rápidos), sale desde donde va, no desde el principio.
+    var a=oldB.offsetLeft, aw=oldB.offsetWidth;
+    if(blob._a){ var cs=getComputedStyle(blob); a=parseFloat(cs.left)||a; aw=parseFloat(cs.width)||aw; blob._a.onfinish=blob._a.oncancel=null; blob._a.cancel(); blob._a=null; }
+    if(blob._clean) blob._clean();
+    function look(el){ var t=el.style.transition; el.style.transition="none"; var c=getComputedStyle(el), r={bg:c.backgroundColor, c:c.color}; el.style.transition=t; return r; }
+    var on=look(newB), off=look(oldB), bg=on.bg;
+    newB.style.color=off.c; oldB.style.color=on.c;
+    var swap=setTimeout(function(){ newB.style.color=""; oldB.style.color=""; }, 150);
+    blob._clean=function(){ clearTimeout(swap); newB.style.color=""; oldB.style.color=""; blob._clean=null; };
+    var b=newB.offsetLeft, bw=newB.offsetWidth;
+    blob.style.background=bg; blob.style.top=newB.offsetTop+"px"; blob.style.height=newB.offsetHeight+"px";
+    // A medio camino la gota se estira un poco: la punta va adelante y la cola se queda atrás.
+    var L1 = R ? a+(b-a)*.35 : b+(a-b)*.15, R1 = R ? (b+bw)-((b+bw)-(a+aw))*.15 : (a+aw)-((a+aw)-(b+bw))*.35;
+    var mid={l:L1, w:Math.max(R1-L1, Math.min(aw,bw))};
+    var D=400;
+    box.classList.add("liquid");
+    var an=blob.animate([
+      {left:a+"px", width:aw+"px", transform:"scaleY(1)"},
+      {left:mid.l+"px", width:mid.w+"px", transform:"scaleY(.92)", offset:.45},
+      {left:(b+(R?1:-1))+"px", width:bw+"px", transform:"scaleY(1.03)", offset:.78},
+      {left:b+"px", width:bw+"px", transform:"scaleY(1)"}
+    ], {duration:D, easing:"cubic-bezier(.4,.6,.3,1)"});
+    blob._a=an;
+    function end(){
+      if(blob._a!==an) return; blob._a=null;
+      if(blob._clean) blob._clean();
+      var bs=box.querySelectorAll(":scope > button");
+      bs.forEach(function(x){ x.style.transition="none"; });
+      box.classList.remove("liquid"); void box.offsetWidth;
+      requestAnimationFrame(function(){ bs.forEach(function(x){ x.style.transition=""; }); });
+    }
+    an.onfinish=end; an.oncancel=end;
+    return R ? 1 : -1;
+  }
   function tabAnim(el, btn, big, oldBtn){
     if(RM && RM.matches) return;
-    var dir = oldBtn && btn && oldBtn.offsetLeft>btn.offsetLeft ? -1 : 1;
+    var dir = liquid(oldBtn, btn) || (oldBtn && btn && oldBtn.offsetLeft>btn.offsetLeft ? -1 : 1);
     if(el && el.animate) el.animate([{transform:"translateX("+(dir*(big?44:30))+"px)",opacity:0},{transform:"none",opacity:1}],
       {duration:big?380:320, easing:"cubic-bezier(.25,.9,.3,1)"});
   }
