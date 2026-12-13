@@ -784,6 +784,9 @@
   .ncard em{margin-top:auto}
   .npanel .nrow .npill{font-size:.88rem;padding:.5rem .25rem}
   .npanel #nExtra.on{font-weight:800}
+  .npanel .npieces #nPiece{flex:3}
+  .npanel .npieces #nPieceMinus{flex:0 0 2.8rem;font-size:1.2rem}
+  .npanel #nPiece.on{border-style:solid;font-weight:800}
   html.noscroll,body.noscroll{overflow:hidden;overscroll-behavior:none}
   .nodelayer{touch-action:none;overscroll-behavior:contain}
   /* Paquetes: se ve lo que incluye, también en el celular */
@@ -1739,6 +1742,8 @@
   // Toppings básicos y precio de cada topping extra (cambia aquí el precio cuando lo tengas).
   var TOPPINGS=["Nuez","Almendra","Bombones","Granola","Coco rayado","Mazapán"];
   var EXTRA_TOPPING=10;
+  // Menú salado: precio de cada pieza adicional (se agrega con "+1 pieza" al elegir aderezos).
+  var EXTRA_PIECE=10;
   // Aderezos según el menú impreso. Nuggets, boneless, dedos de queso y salchipulpos usan los de las alitas.
   // En los paquetes, cada alimento lleva los suyos (parts): primero los de uno y luego los del otro.
   var SAUCES={
@@ -1752,8 +1757,9 @@
   ["dulce","salado"].forEach(function(g){ MENU[g].forEach(function(sec){ (sec.items||[]).forEach(function(it){ BASE[it.id]=it; it.group=g; }); }); });
   function fruitLabel(k){ for(var i=0;i<FRUITS.length;i++){ if(FRUITS[i].key===k) return FRUITS[i].label; } return k; }
   function extrasOf(it, tops){ return it.tops ? Math.max(0, tops.length-it.tops) : 0; }
-  function lineFor(baseId, fruit, tops){
+  function lineFor(baseId, fruit, tops, pieces){
     var it=BASE[baseId];
+    pieces = it.sauces && !it.parts ? Math.max(0, Number(pieces)||0) : 0;
     if(it.parts){
       // tops = una lista de aderezos por alimento, en el orden del paquete.
       var per=it.parts.map(function(p,i){ var a=(tops||[])[i]; return (Array.isArray(a) ? a : []).slice().sort(); });
@@ -1765,7 +1771,7 @@
       return pk;
     }
     tops=(tops||[]).slice().sort();
-    var key=[baseId, fruit||"", tops.join("+")].join("|");
+    var key=[baseId, fruit||"", tops.join("+")].join("|")+(pieces ? "|p"+pieces : "");
     if(!LINES[key]){
       var name=it.name+(it.short ? " ("+it.short+")" : "")+(fruit ? " · "+fruitLabel(fruit) : "");
       if(it.tops){
@@ -1773,8 +1779,9 @@
         else name+=" · Sin topping";
       } else if(it.sauces){
         name += tops.length ? " · "+tops.join(", ") : " · Sin aderezo";
+        if(pieces) name += " · +"+pieces+(pieces===1 ? " pieza" : " piezas");
       }
-      LINES[key]={key:key, base:baseId, name:name, fruit:fruit||"", price:it.price+extrasOf(it,tops)*EXTRA_TOPPING};
+      LINES[key]={key:key, base:baseId, name:name, fruit:fruit||"", price:it.price+extrasOf(it,tops)*EXTRA_TOPPING+pieces*EXTRA_PIECE};
     }
     return key;
   }
@@ -1817,7 +1824,7 @@
   // PRUEBA: "nodos" despliega los toppings alrededor de la tarjeta; "hoja" usa la ventana de antes.
   var TOP_MODE="nodos";
   function openTops(baseId){
-    top={base:baseId, tops:[], extra:false};
+    top={base:baseId, tops:[], extra:false, pieces:0};
     if(BASE[baseId].parts){ top.packs=BASE[baseId].parts.map(function(){ return []; }); top.part=0; top.tops=top.packs[0]; }
     if(TOP_MODE==="nodos" || BASE[baseId].sauces){ openNodes(); return; }
     drawTops(); showOverlay($("topOverlay"));
@@ -1825,7 +1832,7 @@
   function closeTops(){ if(TOP_MODE==="nodos" || (top.base && BASE[top.base].sauces)) closeNodes(); else hideOverlay($("topOverlay")); }
   function commitTops(tops){
     var it=BASE[top.base];
-    var key=lineFor(top.base, it.fruit ? state.fruit : "", tops);
+    var key=lineFor(top.base, it.fruit ? state.fruit : "", tops, top.pieces);
     addLine(key);
     closeTops();
     if(TOP_MODE!=="nodos") toast(LINES[key].name+" agregado");
@@ -1903,10 +1910,15 @@
     panel.appendChild(grid);
     var bar=document.createElement("div"); bar.className="nbar";
     bar.innerHTML="<button type='button' class='npill nnone' id='nNone'>"+(it.sauces ? "Sin aderezo" : "Sin topping")+"</button>"+
+      (it.sauces && !it.parts ? "<div class='nrow npieces'><button type='button' class='npill' id='nPieceMinus' aria-label='Quitar una pieza'>−</button><button type='button' class='npill' id='nPiece'></button></div>" : "")+
       "<div class='nrow'><button type='button' class='npill' id='nBack'></button><button type='button' class='npill' id='nExtra'></button><button type='button' class='npill' id='nClear'>Borrar</button></div>";
     panel.appendChild(bar);
     layer.appendChild(panel);
     $("nExtra").onclick=function(){ top.extra=!top.extra; drawNodes(); };
+    if($("nPiece")){
+      $("nPiece").onclick=function(){ top.pieces=(top.pieces||0)+1; drawNodes(); };
+      $("nPieceMinus").onclick=function(){ top.pieces=Math.max(0,(top.pieces||0)-1); drawNodes(); };
+    }
     $("nClear").onclick=function(){ top.tops.length=0; drawNodes(); };
     $("nBack").onclick=function(){ if(top.part>0) packGo(top.part-1); };
     $("nNone").onclick=function(){
@@ -1993,8 +2005,15 @@
     $("nCenter").innerHTML="<b></b><span></span><i></i><em></em>";
     $("nCenter").querySelector("b").textContent=it.name+(it.short ? " ("+it.short+")" : "");
     $("nCenter").querySelector("span").textContent = n===0 ? "Elige los aderezos" : (n===1 ? top.tops[0] : n+" aderezos");
-    $("nCenter").querySelector("i").textContent = money(it.price);
-    $("nCenter").querySelector("em").textContent = n===0 ? "Sin aderezo" : "Agregar";
+    var pc=top.pieces||0;
+    $("nCenter").querySelector("i").textContent = money(it.price+pc*EXTRA_PIECE);
+    $("nCenter").querySelector("em").textContent = n===0 && !pc ? "Sin aderezo" : "Agregar";
+    if(pc) $("nCenter").querySelector("span").textContent += " · +"+pc+(pc===1 ? " pieza" : " piezas");
+    if($("nPiece")){
+      $("nPiece").textContent = "+1 pieza $"+EXTRA_PIECE+(pc ? " ("+pc+")" : "");
+      $("nPiece").classList.toggle("on", pc>0);
+      $("nPieceMinus").classList.toggle("hidden", !pc);
+    }
     $("nNone").classList.toggle("hidden", n>0);
     if(it.parts){
       var last=top.part===it.parts.length-1, pl=it.parts[top.part].label;
