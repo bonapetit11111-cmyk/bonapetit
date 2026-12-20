@@ -1018,6 +1018,9 @@
   .pcard.ready .pacts .pready{background:var(--green);color:#fff}
   .pacts .padd{flex:1;background:var(--surface2);color:var(--ink)}
   .pacts .ppay{flex:1.4;background:var(--pay);color:#fff}
+  .pcard .sitem.pedit{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+  .pcard .sitem.pedit:active{filter:brightness(.95)}
+  .pcard .phint{display:block;font-size:.72rem;font-weight:700;color:var(--muted);margin-top:.1rem}
   .pbadge{font-size:.75rem;font-weight:800;border-radius:999px;padding:.15rem .5rem;background:var(--green);color:#fff}
 </style>
 </head>
@@ -1914,6 +1917,7 @@
   function closeTops(){ if(TOP_MODE==="nodos" || (top.base && BASE[top.base].sauces)) closeNodes(); else hideOverlay($("topOverlay")); }
   function commitTops(tops){
     var it=BASE[top.base];
+    if(top.edit){ saveItemEdit(tops); return; }
     var key=lineFor(top.base, it.fruit ? state.fruit : "", tops, top.pieces);
     addLine(key);
     closeTops();
@@ -1972,7 +1976,7 @@
     var c=document.createElement("button"); c.type="button"; c.className="ncard"; c.id="nCenter";
     // La tarjeta resaltada crece hacia abajo si su contenido no cabe en el tamaño original.
     c.style.left=r.left+"px"; c.style.top=r.top+"px"; c.style.width=r.width+"px"; c.style.minHeight=r.height+"px";
-    c.onclick=function(){ if(it.parts && top.part<it.parts.length-1) packGo(top.part+1); else commitTops(it.parts ? top.packs : top.tops); };
+    c.onclick=function(){ if(it.parts && top.part<it.parts.length-1 && !top.edit) packGo(top.part+1); else commitTops(it.parts ? top.packs : top.tops); };
     layer.appendChild(c);
     var panel=document.createElement("div"); panel.className="npanel"+(left ? "" : " fromright");
     panel.style.left=px+"px"; panel.style.width=pw+"px";
@@ -2004,7 +2008,7 @@
     $("nClear").onclick=function(){ top.tops.length=0; drawNodes(); };
     $("nBack").onclick=function(){ if(top.part>0) packGo(top.part-1); };
     $("nNone").onclick=function(){
-      if(it.parts){ top.tops.length=0; if(top.part<it.parts.length-1){ packGo(top.part+1); return; } commitTops(top.packs); return; }
+      if(it.parts){ top.tops.length=0; if(top.edit){ drawNodes(); return; } if(top.part<it.parts.length-1){ packGo(top.part+1); return; } commitTops(top.packs); return; }
       commitTops([]);
     };
     drawNodes();
@@ -2044,6 +2048,7 @@
         b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
         // Aderezos: cada uno se marca o desmarca; se agregan los que quieras y luego tocas la tarjeta.
         if(it.sauces){ var k=top.tops.indexOf(t); if(k>=0) top.tops.splice(k,1); else top.tops.push(t); drawNodes(); return; }
+        if(top.edit){ var j=top.tops.indexOf(t); if(j>=0) top.tops.splice(j,1); else top.tops.push(t); drawNodes(); return; }
         top.tops.push(t);
         if(!top.extra && top.tops.length===it.tops){ drawNodes(); setTimeout(function(){ commitTops(top.tops); }, 160); }
         else drawNodes();
@@ -2076,6 +2081,16 @@
     $("nExtra").textContent=(top.extra ? "" : "+ ")+"Extra $"+EXTRA_TOPPING;
     $("nExtra").classList.toggle("on", top.extra);
     $("nClear").classList.toggle("hidden", n===0);
+    editLabel();
+  }
+  function editLabel(){
+    if(!top.edit) return;
+    var em=$("nCenter") && $("nCenter").querySelector("em");
+    if(em) em.textContent="Guardar";
+    var it=BASE[top.base], sp=$("nCenter").querySelector("span");
+    if(it && it.tops && !it.sauces && !top.extra && top.tops.length>=it.tops && sp) sp.textContent="Toca el topping marcado para cambiarlo";
+    var b=$("nCenter") && $("nCenter").querySelector("b");
+    if(b) b.textContent="Orden #"+top.edit.no+" · "+b.textContent;
   }
   function drawSauces(it){
     var n=top.tops.length;
@@ -2115,6 +2130,7 @@
     }
     $("nExtra").classList.add("hidden");
     $("nClear").classList.toggle("hidden", n===0);
+    editLabel();
   }
   // Mientras se eligen toppings, el fondo no se mueve.
   function nodesActive(){ var l=$("nodeLayer"); return l.classList.contains("open") && !l.classList.contains("closing"); }
@@ -2134,6 +2150,7 @@
   $("nodeLayer").addEventListener("wheel", function(e){ e.preventDefault(); }, {passive:false});
   function closeNodes(){
     var layer=$("nodeLayer");
+    if(top && top.edit){ if(top.edit.fruit!=null) state.fruit=top.edit.fruit; top.edit=null; }
     lockScroll(false);
     if(!layer.classList.contains("open")) return;
     layer.classList.remove("spread"); layer.classList.add("closing");
@@ -4402,9 +4419,9 @@
   function cartItems(){
     var items=[], idx={};
     cartList().forEach(function(p){ var q=state.cart[p.key]||0; if(!q) return;
-      var k=[p.base,p.name,p.price,p.fruit||""].join("|");
+      var k=[p.base,p.name,p.price,p.fruit||""].join("|"), rk=p.k || (p.key.indexOf("pd:")===0 ? "" : p.key);
       if(idx[k]!=null) items[idx[k]].qty+=q;
-      else { idx[k]=items.length; items.push({productId:p.base, name:p.name, price:p.price, qty:q, fruit:p.fruit||""}); } });
+      else { idx[k]=items.length; var o={productId:p.base, name:p.name, price:p.price, qty:q, fruit:p.fruit||""}; if(rk) o.k=rk; items.push(o); } });
     return items;
   }
   // Pone un pedido pendiente en la barra (para cobrarlo o agregarle algo). Lo que estabas armando se guarda aparte.
@@ -4413,7 +4430,7 @@
     clearCart(); state.payFor=s.id; state.payDirect=!!direct;
     s.items.forEach(function(x,i){
       var k="pd:"+s.id+":"+i;
-      LINES[k]={key:k, base:x.productId, name:x.name, fruit:x.fruit||"", price:Number(x.price)||0};
+      LINES[k]={key:k, base:x.productId, name:x.name, fruit:x.fruit||"", price:Number(x.price)||0, k:x.k||""};
       state.cart[k]=Number(x.qty)||1; for(var j=0;j<state.cart[k];j++) state.order.push(k);
     });
   }
@@ -4474,10 +4491,13 @@
       nm.onclick=function(){ askPendName(s.id); };
       c.querySelector(".ptime").textContent=(s.date!==todayStr() ? shortDate(s.date)+" · " : "")+(s.time ? agoLabel(s.time) : "");
       var it=c.querySelector(".sitems");
-      s.items.forEach(function(x){
-        var li=document.createElement("div"); li.className="sitem"+tintClass(x.productId, x.fruit, x.name);
+      s.items.forEach(function(x, i){
+        var ed=itemEditable(x);
+        var li=document.createElement(ed ? "button" : "div"); li.className="sitem"+tintClass(x.productId, x.fruit, x.name)+(ed ? " pedit" : "");
+        if(ed){ li.type="button"; li.setAttribute("aria-label","Cambiar aderezos o toppings de "+x.name); }
         li.innerHTML="<span class='sq'></span><span class='sn'></span><span class='sp'></span>";
         li.querySelector(".sq").textContent=x.qty+"×"; li.querySelector(".sn").textContent=x.name; li.querySelector(".sp").textContent=money(x.qty*x.price);
+        if(ed){ var h=document.createElement("small"); h.className="phint"; h.textContent="Toca para cambiar"; li.querySelector(".sn").appendChild(h); li.onclick=function(){ editPendItem(s.id, i); }; }
         it.appendChild(li);
       });
       c.querySelector(".pt").textContent=money(s.total);
@@ -4507,6 +4527,65 @@
         var x=pendById(id); if(!x) return; if(state.payFor===id) unloadPend(); purgeVoided([x]); toast("Orden #"+orderNo(x)+" cancelada.");
       }); }, 220);
     };
+  }
+  // ---- Cambiar aderezos / toppings de un producto ya en cola (sin cargar el pedido) ----
+  // La receta sale de la clave guardada (k); en pedidos de antes se deduce del nombre.
+  function itemCfg(x){
+    var it=BASE[x.productId]; if(!it) return null;
+    var c={fruit:x.fruit||"", tops:[], pieces:0, packs:null};
+    if(x.k){
+      var sg=String(x.k).split("|");
+      if(it.parts){ c.packs=(sg[2]||"").split("/").map(function(a){ return a ? a.split("+") : []; }); while(c.packs.length<it.parts.length) c.packs.push([]); }
+      else { c.fruit=sg[1]||c.fruit; c.tops=sg[2] ? sg[2].split("+") : []; c.pieces=sg[3] && /^p\d+$/.test(sg[3]) ? Number(sg[3].slice(1)) : 0; }
+      return c;
+    }
+    var nm=String(x.name||"");
+    if(it.parts){
+      c.packs=it.parts.map(function(p){
+        var m=nm.split(" · ").filter(function(seg){ return seg.indexOf(p.label+": ")===0; })[0];
+        var v=m ? m.slice(p.label.length+2) : "";
+        var opts=SAUCES[p.sauces]||[];
+        return v && v!=="sin aderezo" ? v.split(", ").filter(function(o){ return opts.indexOf(o)>=0; }) : [];
+      });
+      return c;
+    }
+    var segs=nm.split(" · ");
+    if(it.sauces){
+      var pm=/\+(\d+) pieza/.exec(nm); c.pieces=pm ? Number(pm[1]) : 0;
+      var opts=SAUCES[it.sauces]||[];
+      segs.forEach(function(seg){ var l=seg.split(", "); if(l.length && l.every(function(o){ return opts.indexOf(o)>=0; })) c.tops=l; });
+    } else if(it.tops){
+      segs.forEach(function(seg){ var l=seg.replace(/ \(\+\d+ extra\)$/,"").split(" + "); if(l.length && l.every(function(o){ return TOPPINGS.indexOf(o)>=0; })) c.tops=l; });
+    }
+    return c;
+  }
+  function itemEditable(x){ var it=BASE[x.productId]; return !!(it && (it.tops || it.sauces || it.parts)); }
+  function editPendItem(id, idx){
+    var s=pendById(id); if(!s) return;
+    var x=s.items[idx]; if(!x || !itemEditable(x)) return;
+    var it=BASE[x.productId], c=itemCfg(x);
+    var keep=state.fruit;
+    if(it.fruit && c.fruit) state.fruit=c.fruit;
+    top={base:x.productId, tops:c.tops.slice(), extra: !!(it.tops && c.tops.length>it.tops), pieces:c.pieces||0,
+      edit:{id:id, idx:idx, no:orderNo(s), fruit:keep}};
+    if(it.parts){ top.packs=c.packs.map(function(a){ return a.slice(); }); top.part=0; top.tops=top.packs[0]; }
+    lockScroll(true); buildNodes(null);
+  }
+  function saveItemEdit(tops){
+    var e=top.edit, it=BASE[top.base], s=pendById(e.id);
+    if(!s){ closeTops(); renderAll(); toast("Esa orden ya se cobró o se canceló en otro teléfono."); return; }
+    var x=s.items[e.idx];
+    var key=lineFor(top.base, it.fruit ? state.fruit : "", tops, top.pieces), L=LINES[key];
+    var nx={productId:L.base, name:L.name, price:L.price, qty:1, fruit:L.fruit||"", k:key};
+    if(x && x.name===nx.name && x.price===nx.price){ closeTops(); return; }
+    // Si había varios iguales, el cambio es solo para uno.
+    if(x && x.qty>1){ x.qty--; } else s.items.splice(e.idx,1);
+    var same=s.items.filter(function(y){ return y.name===nx.name && y.price===nx.price && y.productId===nx.productId; })[0];
+    if(same) same.qty++; else s.items.splice(Math.min(e.idx, s.items.length), 0, nx);
+    s.total=r2(s.items.reduce(function(a,y){ return a+y.qty*y.price; },0));
+    var no=e.no;
+    closeTops(); save(); renderAll();
+    toast("Orden #"+no+" · cambiado: "+L.name, "ok");
   }
   function setVsub(k){ var b=document.querySelector('[data-vsub="'+k+'"]'); if(b && state.vsub!==k) b.click(); }
   // El tiempo de espera se actualiza solo
