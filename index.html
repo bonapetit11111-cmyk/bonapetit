@@ -1137,7 +1137,7 @@
       <span class="dockk"><span id="dockCount">Total</span> <span class="chev" aria-hidden="true">▴</span></span>
       <span class="dockv" id="dockTotal">$0.00</span>
     </button>
-    <button type="button" class="savebtn" id="dockSave">Guardar<small>paga después</small></button>
+    <button type="button" class="savebtn" id="dockSave">En cola<small>paga después</small></button>
     <button type="button" class="paybtn" id="dockCharge">Cobrar</button>
   </div>
 </div>
@@ -2598,7 +2598,7 @@
     $("dock").classList.add("twobtn");
     setShown($("dockEdit"), !!pf);
     if(pf) $("dockEditTxt").textContent="Agregando a la orden #"+orderNo(pf)+(pf.name ? " · "+pf.name : "");
-    $("dockSave").innerHTML = pf ? "Guardar<small>cambios</small>" : "Guardar<small>paga después</small>";
+    $("dockSave").innerHTML = pf ? "Guardar<small>cambios</small>" : "En cola<small>paga después</small>";
     drawDockList();
   }
   // Lista desplegable del pedido: se abre al tocar el total.
@@ -4439,7 +4439,7 @@
     clearCart(); state.listOpen=false;
     save(); renderAll();
     window.scrollTo(0,0);
-    toast("#"+s.orderNo+" guardada · por cobrar", "ok", {label:"Nombre", fn:function(){ askPendName(s.id); }});
+    toast("#"+s.orderNo+" en cola · por cobrar", "ok", {label:"Nombre", fn:function(){ askPendName(s.id); }});
   }
   $("dockSave").onclick=savePend;
   $("dockEditX").onclick=function(){ var pf=pendById(state.payFor); unloadPend(); renderOrder(); if(pf) toast("La orden #"+orderNo(pf)+" quedó igual."); };
@@ -4462,7 +4462,7 @@
     var list=pendAll(), box=$("pendList");
     $("pendCount").textContent = list.length ? list.length : "";
     if(!box) return;
-    if(!list.length){ box.innerHTML="<div class='card pempty'>No hay pedidos por cobrar.<br>Al armar un pedido, toca <b>Guardar · paga después</b> y aparece aquí.</div>"; return; }
+    if(!list.length){ box.innerHTML="<div class='card pempty'>No hay pedidos por cobrar.<br>Al armar un pedido, toca <b>En cola</b> y aparece aquí.</div>"; return; }
     box.innerHTML="";
     list.forEach(function(s){
       var c=document.createElement("div"); c.className="pcard"+(s.ready ? " ready" : "");
