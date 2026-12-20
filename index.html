@@ -1801,9 +1801,9 @@
     ],
     salado: [
       {items:[
-        {id:"alitas", name:"Alitas", price:90, note:"Orden de 8 pzas. Aderezos a elegir: Valentina, Queso ranch, BBQ, Mango habanero, Habanero normal, Tajín, Salsa inglesa, Salsa Maggie, Búfalo clásica, Buffalo Lemon & Pepper y Salsa Red Hot Wings", sauces:"alitas"},
-        {id:"papas", name:"Papas a la francesa", price:50, note:"Orden. Aderezos: Queso amarillo, Ketchup, Mayonesa, Valentina, Mango habanero", sauces:"papas"},
-        {id:"salchipapas", name:"Salchipapas", price:60, note:"Orden. Mismos aderezos que las papas a la francesa", sauces:"papas"},
+        {id:"alitas", name:"Alitas", price:90, note:"Orden de 8 pzas", sauces:"alitas"},
+        {id:"papas", name:"Papas a la francesa", price:50, note:"Orden", sauces:"papas"},
+        {id:"salchipapas", name:"Salchipapas", price:60, note:"Orden", sauces:"papas"},
         {id:"nuggets", name:"Nuggets", price:70, note:"Orden de 8 pzas", sauces:"alitas"},
         {id:"boneless", name:"Boneless", price:70, note:"Orden de 6 pzas", sauces:"alitas"},
         {id:"dedos", name:"Dedos de queso", price:70, note:"Orden de 6 pzas", sauces:"alitas"},
@@ -1832,11 +1832,12 @@
   var EXTRA_PIECE=10;
   // Aderezos según el menú impreso. Nuggets, boneless, dedos de queso y salchipulpos usan los de las alitas.
   // En los paquetes, cada alimento lleva los suyos (parts): primero los de uno y luego los del otro.
-  var SAUCES={
-    alitas:["Valentina","Queso ranch","BBQ","Mango habanero","Habanero normal","Tajín","Salsa inglesa","Salsa Maggie","Búfalo clásica","Buffalo Lemon & Pepper","Salsa Red Hot Wings"],
-    papas:["Queso amarillo","Ketchup","Mayonesa","Valentina","Mango habanero"],
-    paquete:["BBQ","Mango habanero","Habanero","Valentina","Ranch","Catsup","Mayonesa","Queso amarillo"]
-  };
+  // Todos los aderezos juntos: cualquier producto salado o paquete puede llevar cualquiera.
+  // (Los nombres repetidos se unificaron: Queso ranch = Ranch, Habanero normal = Habanero, Ketchup = Catsup.)
+  var ADEREZOS=["Valentina","Ranch","BBQ","Mango habanero","Habanero","Tajín","Salsa inglesa","Salsa Maggie","Búfalo clásica","Buffalo Lemon & Pepper","Salsa Red Hot Wings","Queso amarillo","Catsup","Mayonesa"];
+  var SAUCES={alitas:ADEREZOS, papas:ADEREZOS, paquete:ADEREZOS};
+  // Nombres de antes, para reconocer pedidos guardados con ellos.
+  var SAUCE_ALIAS={"Queso ranch":"Ranch","Habanero normal":"Habanero","Ketchup":"Catsup"};
   // Cada línea del pedido es un vaso concreto: producto + fruta + toppings.
   var BASE={}, LINES={};
   state.order=[];
@@ -4535,8 +4536,8 @@
     var c={fruit:x.fruit||"", tops:[], pieces:0, packs:null};
     if(x.k){
       var sg=String(x.k).split("|");
-      if(it.parts){ c.packs=(sg[2]||"").split("/").map(function(a){ return a ? a.split("+") : []; }); while(c.packs.length<it.parts.length) c.packs.push([]); }
-      else { c.fruit=sg[1]||c.fruit; c.tops=sg[2] ? sg[2].split("+") : []; c.pieces=sg[3] && /^p\d+$/.test(sg[3]) ? Number(sg[3].slice(1)) : 0; }
+      if(it.parts){ c.packs=(sg[2]||"").split("/").map(function(a){ return a ? a.split("+").map(sauceName) : []; }); while(c.packs.length<it.parts.length) c.packs.push([]); }
+      else { c.fruit=sg[1]||c.fruit; c.tops=sg[2] ? sg[2].split("+").map(sauceName) : []; c.pieces=sg[3] && /^p\d+$/.test(sg[3]) ? Number(sg[3].slice(1)) : 0; }
       return c;
     }
     var nm=String(x.name||"");
@@ -4545,7 +4546,7 @@
         var m=nm.split(" · ").filter(function(seg){ return seg.indexOf(p.label+": ")===0; })[0];
         var v=m ? m.slice(p.label.length+2) : "";
         var opts=SAUCES[p.sauces]||[];
-        return v && v!=="sin aderezo" ? v.split(", ").filter(function(o){ return opts.indexOf(o)>=0; }) : [];
+        return v && v!=="sin aderezo" ? v.split(", ").map(sauceName).filter(function(o){ return opts.indexOf(o)>=0; }) : [];
       });
       return c;
     }
@@ -4553,12 +4554,13 @@
     if(it.sauces){
       var pm=/\+(\d+) pieza/.exec(nm); c.pieces=pm ? Number(pm[1]) : 0;
       var opts=SAUCES[it.sauces]||[];
-      segs.forEach(function(seg){ var l=seg.split(", "); if(l.length && l.every(function(o){ return opts.indexOf(o)>=0; })) c.tops=l; });
+      segs.forEach(function(seg){ var l=seg.split(", ").map(sauceName); if(l.length && l.every(function(o){ return opts.indexOf(o)>=0; })) c.tops=l; });
     } else if(it.tops){
       segs.forEach(function(seg){ var l=seg.replace(/ \(\+\d+ extra\)$/,"").split(" + "); if(l.length && l.every(function(o){ return TOPPINGS.indexOf(o)>=0; })) c.tops=l; });
     }
     return c;
   }
+  function sauceName(n){ return SAUCE_ALIAS[n] || n; }
   function itemEditable(x){ var it=BASE[x.productId]; return !!(it && (it.tops || it.sauces || it.parts)); }
   function editPendItem(id, idx){
     var s=pendById(id); if(!s) return;
