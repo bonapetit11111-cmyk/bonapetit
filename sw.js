@@ -1,7 +1,7 @@
 // Service worker de Bon Appétit: permite instalar la app y abrirla sin internet.
 // La página intenta traer la versión más nueva, pero si la señal tarda más de 3 segundos
 // abre la guardada (y la nueva queda lista para la próxima vez). Íconos y manifiesto salen de la copia guardada.
-const CACHE = "bonapetit-v2";
+const CACHE = "bonapetit-v3";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 const WAIT_MS = 3000;
 
